@@ -2,3 +2,4 @@ node_modules/
 firmware/geoshag_band/config.h
 .env
 *.stl
+СЕКРЕТЫ.txt
