@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ГеоШаг · игра в классе</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;800;900&family=Nunito:wght@600;700;800;900&family=PT+Mono&display=swap">
+<link rel="stylesheet" href="/kit.css">
+<style>
+/* The class's big screen: one thing at a time, readable from the back row. */
+body { font-size: 20px; }
+.wrap { max-width: 1280px; margin: 0 auto; display: grid; gap: 24px; padding-top: 18px; }
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+.top .sp { flex: 1; }
+.lessons { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
+.lesson { --tc: var(--sky); text-align: left; background: var(--tc); border: var(--line); border-radius: 22px; padding: 16px; box-shadow: var(--shadow); display: grid; gap: 10px; }
+.lesson[aria-pressed="true"] { outline: 5px solid var(--violet); outline-offset: 3px; }
+.lesson .ic { width: 54px; height: 54px; border-radius: 50%; background: var(--paper); border: var(--line); display: grid; place-items: center; }
+.lesson .ic svg { width: 30px; height: 30px; }
+.lesson b { font-family: var(--display); font-weight: 800; font-size: 0.9em; line-height: 1.2; }
+.lesson small { font-size: 0.75em; font-weight: 800; }
+.opts { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: center; }
+.seg { display: inline-flex; border: var(--line); border-radius: 14px; overflow: hidden; box-shadow: 3px 3px 0 var(--ink); }
+.seg button { border: 0; border-right: 2.5px solid var(--ink); background: var(--paper); padding: 8px 14px; font-weight: 900; }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--sun); }
+.check { display: inline-flex; align-items: center; gap: 10px; }
+.check input { width: 22px; height: 22px; accent-color: var(--violet); }
+.hint-small { font-size: 0.75em; color: var(--ink-2); font-weight: 700; max-width: 60ch; }
+
+.lobby { text-align: center; justify-items: center; }
+.join-url { font-size: 1.2em; }
+.join-url b { font-family: var(--mono); background: var(--sun); border: var(--line); border-radius: 10px; padding: 2px 10px; }
+.pin { display: flex; gap: 12px; justify-content: center; }
+.pin span { width: 1.35em; height: 1.6em; display: grid; place-items: center; font-family: var(--display); font-weight: 900; font-size: clamp(48px, 9vw, 110px); background: var(--paper); border: var(--line); border-radius: 22px; box-shadow: 6px 6px 0 var(--ink); }
+.pin span:nth-child(odd) { transform: rotate(-2deg); }
+.pin span:nth-child(even) { transform: rotate(2deg); background: var(--sun); }
+.chips { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; min-height: 52px; }
+.chips span { background: var(--paper); border: var(--line); border-radius: 999px; padding: 6px 16px; font-family: var(--mono); font-weight: 700; box-shadow: 3px 3px 0 var(--ink); }
+
+.qhead { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+.qhead .sp { flex: 1; }
+.question { font-family: var(--display); font-weight: 800; font-size: clamp(28px, 3.6vw, 48px); line-height: 1.2; text-align: center; padding: 10px 0; }
+.answers { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; }
+.answers .ans { font-size: 1.35em; min-height: 120px; position: relative; overflow: hidden; }
+.answers .ans .n { margin-left: auto; font-family: var(--display); font-weight: 900; font-size: 1.1em; }
+.ring { width: 96px; height: 96px; position: relative; display: grid; place-items: center; font-family: var(--display); font-weight: 900; font-size: 30px; }
+.ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+.row .sp { flex: 1; }
+.top5 { display: grid; gap: 10px; }
+.top5 div { display: flex; align-items: center; gap: 12px; background: var(--paper); border: var(--line); border-radius: 16px; padding: 8px 16px; box-shadow: 3px 3px 0 var(--ink); }
+.top5 b { font-family: var(--display); }
+.top5 .sc { margin-left: auto; font-family: var(--mono); }
+.class-bar { height: 34px; border: var(--line); border-radius: 999px; background: var(--paper); overflow: hidden; }
+.class-bar i { display: block; height: 100%; background: var(--sun); border-right: var(--line); }
+.end { text-align: center; justify-items: center; }
+.end .headline { font-family: var(--display); font-weight: 900; font-size: clamp(40px, 6vw, 84px); }
+.login { max-width: 460px; margin: 10vh auto 0; }
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script src="/kit.js"></script>
+<script>
+let KEY = '';
+try { KEY = sessionStorage.getItem('geoshag-teacher') || ''; } catch (e) {}
+const H = { lessons: [], pick: null, timer: 0, ranking: false, pin: null, v: null, stop: null, ai: false, explained: -1, offset: 0 };
+const app = $('#app');
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, { ...opts, headers: { 'content-type': 'application/json', 'x-teacher-key': KEY } });
+  if (res.status === 401) { login('Неверный пароль'); throw new Error('auth'); }
+  return res.json();
+}
+
+function login(err) {
+  app.innerHTML = `<form class="card login" id="f"><h2>Игра в классе</h2><p class="muted">Пароль учителя</p>
+    <input class="field" id="pass" type="password" autocomplete="current-password">${err ? `<p class="err">${esc(err)}</p>` : ''}
+    <button class="btn main" type="submit">Войти</button></form>`;
+  $('#pass').focus();
+  $('#f').onsubmit = async e => { e.preventDefault(); KEY = $('#pass').value; try { sessionStorage.setItem('geoshag-teacher', KEY); } catch (e) {} try { await api('/api/teacher/state'); setup(); } catch (e) {} };
+}
+
+const TILES = ['var(--sky)', 'var(--sun)', 'var(--pink)', 'var(--lilac)', 'var(--mint)', 'var(--coral)'];
+
+async function setup() {
+  const get = url => fetch(url).then(r => r.ok ? r.json() : []).catch(() => []);
+  const [builtin, custom, ai] = await Promise.all([get('/lessons.json'), get('/api/lessons'), get('/api/ai/status')]);
+  H.lessons = [...custom, ...builtin]; H.ai = !!ai.enabled;
+  const want = new URLSearchParams(location.search).get('lesson');
+  H.pick = H.lessons.find(l => l.id === want) || H.pick || H.lessons[0];
+  app.innerHTML = `
+    <header class="top"><a class="logo" href="/teacher.html" aria-label="ГеоШаг">${LOGO}</a><span class="sp"></span><span class="pill">Игра в классе</span></header>
+    <section class="card">
+      <h2>Какой урок играем?</h2>
+      <div class="lessons">${H.lessons.map((l, i) => `
+        <button class="lesson" type="button" data-id="${esc(l.id)}" aria-pressed="${l === H.pick}" style="--tc:${TILES[i % TILES.length]}">
+          <span class="ic">${ICONS[l.icon] || ICONS.book}</span><b>${esc(l.title)}</b><small>${l.quiz.length} вопросов${l.dbId ? ' · создан учителем' : ''}</small>
+        </button>`).join('')}</div>
+      <div class="opts">
+        <span>Таймер на вопрос:</span>
+        <span class="seg" id="timer">${[[0, 'нет'], [20, '20 с'], [30, '30 с'], [60, '60 с']].map(([v, t]) => `<button type="button" data-v="${v}" aria-pressed="${H.timer === v}">${t}</button>`).join('')}</span>
+        <label class="check"><input type="checkbox" id="ranking" ${H.ranking ? 'checked' : ''}> Показывать рейтинг учеников</label>
+      </div>
+      <p class="hint-small">Для детей с ООП советуем без таймера и без рейтинга: класс вместе копит звёзды, и никто не оказывается «последним». Без таймера каждый верный ответ стоит одинаково.</p>
+      <div><button class="btn main big" id="create">Создать игру</button></div>
+    </section>`;
+  app.querySelectorAll('.lesson').forEach(b => b.onclick = () => { H.pick = H.lessons.find(l => l.id === b.dataset.id); app.querySelectorAll('.lesson').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+  app.querySelectorAll('#timer button').forEach(b => b.onclick = () => { H.timer = +b.dataset.v; app.querySelectorAll('#timer button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+  $('#ranking').onchange = e => { H.ranking = e.target.checked; };
+  $('#create').onclick = async () => {
+    const out = await api('/api/teacher/live', { method: 'POST', body: JSON.stringify({ lesson: H.pick, timer: H.timer, ranking: H.ranking }) });
+    if (!out.pin) return alert(out.error || 'Не получилось');
+    H.pin = out.pin; H.explained = -1;
+    H.stop && H.stop();
+    H.stop = follow(`/api/teacher/live/${H.pin}/stream?key=${encodeURIComponent(KEY)}`, v => { H.offset = Date.now() - v.now; const prev = H.v; H.v = v; render(prev); });
+  };
+}
+
+const next = () => api(`/api/teacher/live/${H.pin}/next`, { method: 'POST' });
+
+function render(prev) {
+  const v = H.v;
+  if (prev && prev.state === v.state && prev.q === v.q && v.state !== 'lobby') return update();
+  if (v.state === 'lobby') return lobby();
+  if (v.state === 'question') return question();
+  if (v.state === 'reveal') return reveal();
+  return end();
+}
+
+function lobby() {
+  const v = H.v;
+  app.innerHTML = `
+    <section class="card lobby">
+      <p class="join-url">Откройте <b>${esc(location.host)}/play.html</b> и введите PIN</p>
+      <div class="pin" aria-label="PIN ${v.pin}">${[...v.pin].map(d => `<span>${d}</span>`).join('')}</div>
+      <p class="muted">${esc(v.title)} · ${v.total} вопросов</p>
+      <div class="chips" id="chips"></div>
+      <div class="row"><span id="count" class="muted"></span><button class="btn main big" id="start">Начать</button></div>
+    </section>`;
+  $('#start').onclick = next;
+  update();
+}
+
+function timerRing() {
+  const v = H.v;
+  if (!v.timer) return '';
+  const left = Math.max(0, v.timer - (Date.now() - H.offset - v.qStart) / 1000), frac = left / v.timer;
+  return `<div class="ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="var(--paper)" stroke="var(--ink)" stroke-width="5"/>
+    <circle cx="50" cy="50" r="42" fill="none" stroke="var(--violet)" stroke-width="10" stroke-dasharray="${(264 * frac).toFixed(1)} 264"/></svg><span>${Math.ceil(left)}</span></div>`;
+}
+
+function question() {
+  const v = H.v;
+  app.innerHTML = `
+    <div class="qhead"><span class="pill sun">Вопрос ${v.q + 1} из ${v.total}</span><span class="pill">${esc(v.title)}</span><span class="sp"></span><span id="ring"></span><span class="pill" id="answered"></span></div>
+    <div class="question pop">${esc(v.question.q)}</div>
+    <div class="answers">${v.question.o.map((o, i) => `<div class="ans"><span class="sh">${SHAPES[i]}</span>${esc(o)}</div>`).join('')}</div>
+    <div class="row">${guide(v.timer ? 'Думайте спокойно и выбирайте на своём планшете.' : 'Время не ограничено. Думайте спокойно и выбирайте на своём планшете.', 'think')}<span class="sp"></span><button class="btn main big" id="show">Показать ответ</button></div>`;
+  $('#show').onclick = next;
+  update();
+}
+
+function reveal() {
+  const v = H.v, max = Math.max(1, ...v.dist);
+  app.innerHTML = `
+    <div class="qhead"><span class="pill sun">Вопрос ${v.q + 1} из ${v.total}</span><span class="pill">${esc(v.title)}</span><span class="sp"></span>
+      <span class="pill">${star(true).replace('<svg', '<svg class="i"')} класс: ${v.classStars}</span></div>
+    <div class="question">${esc(v.question.q)}</div>
+    <div class="answers">${v.question.o.map((o, i) => `<div class="ans ${i === v.correct ? 'right pop' : 'dim'}"><span class="sh">${SHAPES[i]}</span>${esc(o)}<span class="n">${v.dist[i]}</span></div>`).join('')}</div>
+    <div class="row"><div style="flex:1;min-width:280px" id="explain">${guide(v.question.h, 'happy', 'Глобусик объясняет')}</div>
+      <button class="btn main big" id="next">${v.q + 1 >= v.total ? 'Итоги' : 'Дальше'}</button></div>
+    ${v.ranking ? `<div class="top5">${v.players.slice().sort((a, b) => b.score - a.score).slice(0, 5).map((p, i) => `<div><b>${i + 1}</b>${esc(p.code)}<span class="sc">${p.score}</span></div>`).join('')}</div>` : ''}`;
+  $('#next').onclick = next;
+  if (v.dist[v.correct] > 0) confetti();
+  explain();
+}
+
+// Глобусик explains the right answer with Claude when the server has a key, else the prepared hint stays
+async function explain() {
+  const v = H.v;
+  if (!H.ai || H.explained === v.q) return;
+  H.explained = v.q;
+  try {
+    const res = await fetch('/api/ai', { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ prompt: `Вопрос: «${v.question.q}». Правильный ответ: «${v.question.o[v.correct]}». Объясни всему классу, почему это так.` }) });
+    const out = await res.json();
+    if (out.text && H.v.state === 'reveal' && H.v.q === v.q) $('#explain').innerHTML = guide(out.text, 'happy', 'Глобусик объясняет');
+  } catch (e) {}
+}
+
+function end() {
+  const v = H.v, maxStars = Math.max(1, v.players.length * v.total), share = v.classStars / maxStars;
+  const top = v.players.slice().sort((a, b) => b.score - a.score).slice(0, 3);
+  app.innerHTML = `
+    <section class="card end">
+      <div class="stars">${[0, 1, 2].map(k => star(k < (share >= 0.8 ? 3 : share >= 0.5 ? 2 : share > 0 ? 1 : 0))).join('')}</div>
+      <div class="headline">Молодцы!</div>
+      <p>Класс заработал <b>${v.classStars}</b> ${v.classStars % 10 === 1 && v.classStars % 100 !== 11 ? 'звезду' : 'звёзд'} из ${maxStars}</p>
+      <div class="class-bar" style="width:min(640px,100%)"><i style="width:${Math.round(share * 100)}%"></i></div>
+      ${v.ranking ? `<div class="top5" style="width:min(520px,100%)">${top.map((p, i) => `<div><b>${i + 1}</b>${esc(p.code)}<span class="sc">${p.score}</span></div>`).join('')}</div>` : ''}
+      <div class="row" style="justify-content:center"><button class="btn sun big" id="again">Новая игра</button><a class="btn big" href="/teacher.html">Анализ пульса</a></div>
+    </section>`;
+  confetti();
+  $('#again').onclick = () => { H.stop && H.stop(); H.pin = null; H.v = null; setup(); };
+}
+
+function update() {
+  const v = H.v;
+  if (v.state === 'lobby') {
+    $('#chips').innerHTML = v.players.map(p => `<span class="pop">${esc(p.code)}</span>`).join('') || '<span class="muted" style="border:0;box-shadow:none;background:none">Ждём учеников…</span>';
+    $('#count').textContent = `В игре: ${v.players.length}`;
+    $('#start').disabled = !v.players.length;
+  }
+  if (v.state === 'question') {
+    $('#answered').textContent = `Ответили: ${v.answered} из ${v.players.length}`;
+    $('#ring').innerHTML = timerRing();
+  }
+}
+setInterval(() => { if (H.v && H.v.state === 'question' && H.v.timer) $('#ring').innerHTML = timerRing(); }, 250);
+
+if (KEY) api('/api/teacher/state').then(setup, () => {}); else login();
+</script>
+</body>
+</html>

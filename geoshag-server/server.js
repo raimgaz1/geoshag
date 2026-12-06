@@ -3,6 +3,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openDb } from './db.js';
 import { ask, aiEnabled, KID_RULES, TEACHER_RULES } from './ai.js';
+import { generateLesson, normalize } from './lessons.js';
+import { registerLive } from './live.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 3000;
@@ -14,6 +16,7 @@ if (!process.env.DEVICE_KEY || !process.env.TEACHER_KEY) {
 
 const db = await openDb();
 const app = express();
+app.use('/api/teacher/lessons/generate', express.json({ limit: '15mb' })); // lesson plan files come as base64
 app.use(express.json({ limit: '200kb' }));
 app.use(express.static(path.join(here, 'public')));
 
@@ -28,6 +31,15 @@ function broadcast(type, data) {
 
 const clean = (s, max = 120) => String(s ?? '').trim().slice(0, max);
 const median = a => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : null; };
+
+// Every lesson event (game, live quiz, teacher marks) goes through here
+async function addEvent({ t = Date.now(), student, topic = '', event, detail = '', mode = '' }) {
+  const row = { t, student, topic, event, detail, mode };
+  await db.query('INSERT INTO events (t, student, topic, event, detail, mode) VALUES ($1, $2, $3, $4, $5, $6)',
+    [row.t, row.student, row.topic, row.event, row.detail, row.mode]);
+  broadcast('event', row);
+  return row;
+}
 
 async function activeAssignments() {
   const { rows } = await db.query('SELECT device, student, started_at FROM assignments WHERE ended_at IS NULL ORDER BY device');
@@ -73,10 +85,7 @@ app.post('/api/events', async (req, res) => {
   if (!student || !event) return res.status(400).json({ error: 'student and event are required' });
   // age = how long the event waited in the game's offline outbox; the server clock stays the only clock
   const age = Math.min(Math.max(Number(req.body.age) || 0, 0), 3600000);
-  const row = { t: Date.now() - age, student, topic: clean(req.body.topic), event, detail: clean(req.body.detail, 200), mode: clean(req.body.mode, 20) };
-  await db.query('INSERT INTO events (t, student, topic, event, detail, mode) VALUES ($1, $2, $3, $4, $5, $6)',
-    [row.t, row.student, row.topic, row.event, row.detail, row.mode]);
-  broadcast('event', row);
+  const row = await addEvent({ t: Date.now() - age, student, topic: clean(req.body.topic), event, detail: clean(req.body.detail, 200), mode: clean(req.body.mode, 20) });
   res.json({ ok: true, t: row.t });
 });
 
@@ -136,13 +145,36 @@ app.post('/api/teacher/unassign', teacher, async (req, res) => {
 app.post('/api/teacher/mark', teacher, async (req, res) => {
   const event = clean(req.body.event, 60), t = Date.now();
   if (!event) return res.status(400).json({ error: 'event is required' });
-  for (const a of await activeAssignments()) {
-    const row = { t, student: a.student, topic: '', event, detail: 'отметка учителя', mode: '' };
-    await db.query('INSERT INTO events (t, student, topic, event, detail, mode) VALUES ($1, $2, $3, $4, $5, $6)', [row.t, row.student, row.topic, row.event, row.detail, row.mode]);
-    broadcast('event', row);
-  }
+  for (const a of await activeAssignments()) await addEvent({ t, student: a.student, event, detail: 'отметка учителя' });
   res.json({ ok: true });
 });
+
+/* ---------- lessons made by the teacher ---------- */
+app.get('/api/lessons', async (req, res) => {
+  const { rows } = await db.query('SELECT id, data FROM lessons ORDER BY id DESC');
+  res.json(rows.map(r => ({ id: `custom-${r.id}`, dbId: r.id, ...JSON.parse(r.data) })));
+});
+
+app.post('/api/teacher/lessons/generate', teacher, async (req, res) => {
+  const prompt = clean(req.body.prompt, 2000), file = req.body.file;
+  if (!prompt && !(file && file.data)) return res.status(400).json({ error: 'Напишите тему урока или загрузите план' });
+  const out = await generateLesson(prompt, file);
+  res.status(out.error ? (out.error === 'no_key' ? 503 : out.error === 'bad_file' ? 400 : 502) : 200).json(out);
+});
+
+app.post('/api/teacher/lessons', teacher, async (req, res) => {
+  const lesson = normalize(req.body.lesson || {});
+  if (!lesson.cards.length || !lesson.quiz.length) return res.status(400).json({ error: 'В уроке должны быть карточки и вопросы' });
+  const { rows } = await db.query('INSERT INTO lessons (data, created_at) VALUES ($1, $2) RETURNING id', [JSON.stringify(lesson), Date.now()]);
+  res.json({ ok: true, id: rows[0].id });
+});
+
+app.delete('/api/teacher/lessons/:id', teacher, async (req, res) => {
+  await db.query('DELETE FROM lessons WHERE id = $1', [Number(req.params.id)]);
+  res.json({ ok: true });
+});
+
+registerLive(app, teacher, addEvent);
 
 app.get('/api/teacher/students', teacher, async (req, res) => {
   const { rows } = await db.query('SELECT DISTINCT student FROM assignments UNION SELECT DISTINCT student FROM events');

@@ -26,7 +26,12 @@ const SCHEMA = [
      detail TEXT,
      mode TEXT
    )`,
-  `CREATE INDEX IF NOT EXISTS events_student_t ON events (student, t)`
+  `CREATE INDEX IF NOT EXISTS events_student_t ON events (student, t)`,
+  `CREATE TABLE IF NOT EXISTS lessons (
+     id SERIAL PRIMARY KEY,
+     data TEXT NOT NULL,
+     created_at BIGINT NOT NULL
+   )`
 ];
 
 export async function openDb() {

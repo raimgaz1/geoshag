@@ -180,8 +180,10 @@ async function start() {
       <div class="tabs" role="tablist">
         <button class="tab" role="tab" data-tab="live">Урок сейчас</button>
         <button class="tab" role="tab" data-tab="analysis">Анализ</button>
+        <button class="tab" role="tab" data-tab="lessons">Уроки</button>
       </div>
       <span class="sp"></span>
+      <a class="pill" href="/host.html" target="_blank" rel="noopener">Игра в классе</a>
       <span class="pill"><i class="dot" id="conn"></i><span id="conn-text">подключение…</span></span>
       <span class="pill mono" id="clock">--:--:--</span>
       <a class="pill" href="/" target="_blank" rel="noopener">Открыть игру</a>
@@ -227,7 +229,117 @@ function setConn(on) {
 
 function render() {
   document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === S.tab));
-  if (S.tab === 'live') renderLive(); else renderAnalysis();
+  if (S.tab === 'live') renderLive(); else if (S.tab === 'lessons') renderLessons(); else renderAnalysis();
+}
+
+/* ---------- lessons tab: create with AI from one line or a lesson plan, edit, save, play ---------- */
+const L = { draft: null, busy: false, list: [] };
+const ICON_LABELS = { globe: 'Глобус', pin: 'Карта', compass: 'Компас', cloud: 'Погода', mountain: 'Горы', book: 'Книга' };
+
+async function renderLessons() {
+  $('#view').innerHTML = `
+    <div class="wrap" style="max-width:none">
+      <section class="panel">
+        <h2 style="font-size:18px">Создать урок с ИИ</h2>
+        <p class="muted" style="margin:0">Напишите тему одной фразой или загрузите свой план урока (PDF, DOCX, TXT). ИИ сделает 3–5 карточек простым языком и 5 вопросов. Перед сохранением всё можно поправить.</p>
+        <textarea class="field" id="l-prompt" rows="3" placeholder="Например: 6 класс, реки Казахстана — Иртыш, Сырдарья, Или. Очень простыми словами."></textarea>
+        <div class="row">
+          <label class="btn">Загрузить план<input type="file" id="l-file" accept=".pdf,.docx,.txt" hidden></label>
+          <span class="muted" id="l-file-name">файл не выбран</span>
+          <span class="sp"></span>
+          <button class="btn" id="l-manual">Создать вручную</button>
+          <button class="btn main" id="l-gen">Создать урок</button>
+        </div>
+        <div id="l-status"></div>
+      </section>
+      <div id="l-editor"></div>
+      <section class="panel">
+        <h2 style="font-size:18px">Мои уроки</h2>
+        <div id="l-list" class="muted">Загружаю…</div>
+      </section>
+    </div>`;
+  $('#l-file').onchange = e => { const f = e.target.files[0]; $('#l-file-name').textContent = f ? `${f.name} · ${Math.round(f.size / 1024)} КБ` : 'файл не выбран'; };
+  $('#l-gen').onclick = generate;
+  $('#l-manual').onclick = () => {
+    L.draft = { title: '', icon: 'book', cards: Array.from({ length: 3 }, () => ({ h: '', t: '', s: '' })), quiz: Array.from({ length: 5 }, () => ({ q: '', o: ['', '', ''], h: '' })) };
+    drawEditor();
+  };
+  if (L.draft) drawEditor();
+  loadList();
+}
+
+const fileToBase64 = f => new Promise((ok, fail) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = fail; r.readAsDataURL(f); });
+
+async function generate() {
+  if (L.busy) return;
+  const prompt = $('#l-prompt').value.trim(), f = $('#l-file').files[0];
+  if (!prompt && !f) { toast('Напишите тему или загрузите план'); return; }
+  if (f && f.size > 10 * 1024 * 1024) { toast('Файл больше 10 МБ'); return; }
+  L.busy = true; $('#l-gen').disabled = true;
+  $('#l-status').innerHTML = '<div class="ai-box">ИИ составляет урок… обычно 20–60 секунд.</div>';
+  try {
+    const file = f ? { name: f.name, data: await fileToBase64(f) } : null;
+    const out = await api('/api/teacher/lessons/generate', { method: 'POST', body: JSON.stringify({ prompt, file }) });
+    if (out.lesson) { L.draft = out.lesson; $('#l-status').innerHTML = ''; drawEditor(); $('#l-editor').scrollIntoView({ behavior: 'smooth' }); }
+    else $('#l-status').innerHTML = `<div class="ai-box">${esc({
+      no_key: 'ИИ не подключён: добавьте ANTHROPIC_API_KEY в настройках сервера (Render → Environment). Пока можно создать урок вручную.',
+      bad_file: 'Не получилось прочитать файл. Попробуйте PDF или TXT.',
+      rate_limited: 'Слишком много запросов. Попробуйте через минуту.',
+      refused: 'ИИ отказался составлять этот урок. Переформулируйте тему.'
+    }[out.error] || 'ИИ сейчас не ответил. Попробуйте ещё раз.')}</div>`;
+  } catch (e) { if (e.message !== 'auth') $('#l-status').innerHTML = '<div class="ai-box">Нет связи с сервером.</div>'; }
+  L.busy = false; const b = $('#l-gen'); if (b) b.disabled = false;
+}
+
+function drawEditor() {
+  const d = L.draft, box = $('#l-editor'); if (!box) return;
+  const inp = (id, val, ph, rows) => rows
+    ? `<textarea class="field" id="${id}" rows="${rows}" placeholder="${esc(ph)}" style="width:100%">${esc(val)}</textarea>`
+    : `<input class="field" id="${id}" value="${esc(val)}" placeholder="${esc(ph)}" style="width:100%">`;
+  box.innerHTML = `
+    <section class="panel">
+      <div class="row"><h2 style="font-size:18px">Проверьте урок</h2><span class="sp"></span>
+        <select class="field" id="e-icon">${Object.entries(ICON_LABELS).map(([k, v]) => `<option value="${k}" ${k === d.icon ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+      ${inp('e-title', d.title, 'Название темы')}
+      <h3 style="font-size:15px">Карточки урока</h3>
+      ${d.cards.map((c, i) => `<div class="stat" style="gap:8px"><span>Карточка ${i + 1}</span>
+        ${inp(`c-h-${i}`, c.h, 'Заголовок')}${inp(`c-t-${i}`, c.t, 'Объяснение', 2)}${inp(`c-s-${i}`, c.s, 'Совсем просто (для кнопки «Объясни проще»)', 2)}</div>`).join('')}
+      <h3 style="font-size:15px">Вопросы (первый вариант — правильный, в игре они перемешаются)</h3>
+      ${d.quiz.map((x, i) => `<div class="stat" style="gap:8px"><span>Вопрос ${i + 1}</span>
+        ${inp(`q-q-${i}`, x.q, 'Вопрос')}
+        <div class="row">${x.o.map((o, k) => `<div style="flex:1 1 180px">${inp(`q-o-${i}-${k}`, o, k ? 'Неверный ответ' : 'Правильный ответ')}</div>`).join('')}</div>
+        ${inp(`q-h-${i}`, x.h, 'Подсказка (не называет ответ)')}</div>`).join('')}
+      <div class="row"><button class="btn" id="e-cancel">Отмена</button><span class="sp"></span><button class="btn main" id="e-save">Сохранить урок</button></div>
+    </section>`;
+  $('#e-cancel').onclick = () => { L.draft = null; box.innerHTML = ''; };
+  $('#e-save').onclick = async () => {
+    const v = id => $(`#${id}`).value.trim();
+    const lesson = { title: v('e-title'), icon: $('#e-icon').value,
+      cards: d.cards.map((_, i) => ({ h: v(`c-h-${i}`), t: v(`c-t-${i}`), s: v(`c-s-${i}`) || v(`c-t-${i}`) })).filter(c => c.h && c.t),
+      quiz: d.quiz.map((x, i) => ({ q: v(`q-q-${i}`), o: x.o.map((_, k) => v(`q-o-${i}-${k}`)), h: v(`q-h-${i}`) })).filter(x => x.q && x.o.every(Boolean)) };
+    if (!lesson.title) { toast('Впишите название темы'); return; }
+    if (!lesson.cards.length || !lesson.quiz.length) { toast('Нужна хотя бы одна карточка и один полный вопрос'); return; }
+    const out = await api('/api/teacher/lessons', { method: 'POST', body: JSON.stringify({ lesson }) });
+    if (!out.ok) { toast(out.error || 'Не сохранилось'); return; }
+    L.draft = null; box.innerHTML = ''; toast('Урок сохранён — он уже есть в игре');
+    loadList();
+  };
+}
+
+async function loadList() {
+  const box = $('#l-list'); if (!box) return;
+  L.list = await fetch('/api/lessons').then(r => r.json()).catch(() => []);
+  if (!$('#l-list')) return;
+  box.className = '';
+  box.innerHTML = L.list.length ? `<div class="tbl"><table><thead><tr><th>Тема</th><th class="n">Карточек</th><th class="n">Вопросов</th><th></th></tr></thead><tbody>
+    ${L.list.map(l => `<tr><td><b>${esc(l.title)}</b></td><td class="n">${l.cards.length}</td><td class="n">${l.quiz.length}</td>
+      <td style="text-align:right"><a class="btn small sun" href="/host.html?lesson=${encodeURIComponent(l.id)}" target="_blank" rel="noopener">Играть в классе</a>
+      <button class="btn small" data-del="${l.dbId}">Удалить</button></td></tr>`).join('')}</tbody></table></div>`
+    : '<p class="muted">Здесь появятся уроки, которые вы создадите. Встроенные темы по географии есть всегда.</p>';
+  box.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+    if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Точно удалить?'; return; }
+    await api(`/api/teacher/lessons/${b.dataset.del}`, { method: 'DELETE' }); toast('Урок удалён'); loadList();
+  });
 }
 
 /* ---------- live tab ---------- */

@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ГеоШаг · игра</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;800;900&family=Nunito:wght@600;700;800;900&family=PT+Mono&display=swap">
+<link rel="stylesheet" href="/kit.css">
+<style>
+/* A child's tablet: one big action per screen, calm colours for every outcome. */
+.wrap { max-width: 720px; margin: 0 auto; display: grid; gap: 20px; padding-top: 18px; }
+.top { display: flex; align-items: center; gap: 12px; }
+.top .sp { flex: 1; }
+.join { display: grid; gap: 14px; }
+.join label { font-family: var(--display); font-weight: 800; font-size: 0.85em; }
+#pin { font-family: var(--display); font-size: 40px; letter-spacing: 0.25em; text-align: center; width: 100%; }
+#code { font-family: var(--mono); font-size: 24px; text-align: center; width: 100%; }
+.q { font-family: var(--display); font-weight: 800; font-size: 1.35em; line-height: 1.25; }
+.answers { display: grid; gap: 14px; }
+.answers .ans { min-height: 96px; font-size: 1.25em; }
+.answers .ans.chosen { outline: 6px solid var(--violet); outline-offset: 3px; }
+.result { text-align: center; justify-items: center; }
+.result.ok { background: var(--good-tint); }
+.result.no { background: #EFEAFF; }
+.result .big { font-family: var(--display); font-weight: 900; font-size: 2em; }
+.result .m { width: 140px; }
+.bar { height: 14px; border: 2.5px solid var(--ink); border-radius: 999px; background: var(--paper); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--violet); }
+.center { text-align: center; justify-items: center; }
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script src="/kit.js"></script>
+<script>
+const P = { pin: '', code: store.get('geoshag-code', ''), v: null, stop: null, offset: 0, lastQ: -1 };
+const app = $('#app');
+const header = () => `<header class="top"><a class="logo" href="/" aria-label="ГеоШаг">${LOGO}</a><span class="sp"></span>${P.v ? `<span class="pill sun">${star(true).replace('<svg', '<svg class="i"')} ${P.v.stars}</span>` : ''}</header>`;
+
+function joinScreen(err) {
+  const pinFromUrl = new URLSearchParams(location.search).get('pin') || '';
+  app.innerHTML = `${header()}
+    <form class="card join" id="f">
+      <h2>Игра в классе</h2>
+      <label for="pin">PIN игры с большого экрана</label>
+      <input class="field" id="pin" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="000000" value="${esc(pinFromUrl)}">
+      <label for="code">Твой код</label>
+      <input class="field" id="code" autocomplete="off" placeholder="Р01" value="${esc(P.code)}">
+      ${err ? `<p class="err">${esc(err)}</p>` : ''}
+      <button class="btn main big" type="submit">Войти в игру</button>
+    </form>`;
+  (pinFromUrl ? $('#code') : $('#pin')).focus();
+  $('#f').onsubmit = async e => {
+    e.preventDefault();
+    P.pin = $('#pin').value.replace(/\D/g, ''); P.code = $('#code').value.trim();
+    if (P.pin.length !== 6) return joinScreen('PIN — это 6 цифр с большого экрана');
+    if (!P.code) return joinScreen('Впиши свой код, например Р01');
+    store.set('geoshag-code', P.code);
+    const res = await fetch(`/api/live/${P.pin}/join`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: P.code }) });
+    const out = await res.json();
+    if (!res.ok) return joinScreen(out.error || 'Не получилось войти');
+    P.stop = follow(`/api/live/${P.pin}/stream?code=${encodeURIComponent(P.code)}`, v => { P.offset = Date.now() - v.now; P.v = v; render(); });
+  };
+}
+
+function render() {
+  const v = P.v;
+  if (v.state === 'lobby') return wait('Ты в игре! Смотри на большой экран. Скоро начнём.', 'happy');
+  if (v.state === 'question') return v.answered === null ? question() : wait('Ответ принят! Ждём остальных.', 'think', true);
+  if (v.state === 'reveal') return result();
+  return finish();
+}
+
+function wait(text, mood, showChoice) {
+  const v = P.v;
+  app.innerHTML = `${header()}
+    ${showChoice ? `<div class="answers">${v.question.o.map((o, i) => `<div class="ans ${i === v.answered ? 'chosen' : 'dim'}"><span class="sh">${SHAPES[i]}</span>${esc(o)}</div>`).join('')}</div>` : `<p class="muted center" style="display:grid">${esc(v.title)} · код ${esc(P.code)}</p>`}
+    ${guide(text, mood)}`;
+}
+
+function question() {
+  const v = P.v;
+  app.innerHTML = `${header()}
+    <section class="card">
+      <span class="pill" style="justify-self:start">Вопрос ${v.q + 1} из ${v.total}</span>
+      <div class="q">${esc(v.question.q)}</div>
+      ${v.timer ? '<div class="bar" aria-hidden="true"><i id="time"></i></div>' : ''}
+      <div class="answers">${v.question.o.map((o, i) => `<button class="ans" type="button" data-i="${i}"><span class="sh">${SHAPES[i]}</span>${esc(o)}</button>`).join('')}</div>
+      <button class="btn" type="button" id="listen" style="justify-self:start">Прослушать</button>
+    </section>`;
+  app.querySelectorAll('.ans').forEach(b => b.onclick = async () => {
+    app.querySelectorAll('.ans').forEach(x => x.disabled = true);
+    b.classList.add('chosen');
+    await fetch(`/api/live/${P.pin}/answer`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: P.code, choice: +b.dataset.i }) });
+  });
+  $('#listen').onclick = () => speak(`${v.question.q} Варианты: ${v.question.o.join(', ')}.`);
+  tickTime();
+}
+function tickTime() {
+  const v = P.v, el = $('#time');
+  if (!el || !v.timer) return;
+  el.style.width = `${Math.max(0, 100 - (Date.now() - P.offset - v.qStart) / (v.timer * 10))}%`;
+}
+setInterval(tickTime, 200);
+
+function result() {
+  const v = P.v, r = v.result;
+  if (r.correct && P.lastQ !== v.q) { P.lastQ = v.q; confetti(); }
+  app.innerHTML = `${header()}
+    <section class="card result ${r.correct ? 'ok' : 'no'} pop">
+      <div class="m">${mascot(r.correct ? 'wow' : 'happy')}</div>
+      <div class="big">${r.correct ? 'Верно!' : r.none ? 'В следующий раз получится!' : 'Не страшно!'}</div>
+      ${r.correct ? `<p>+${r.gained} очков · держи звезду!</p>` : `<p>Правильный ответ: <b>${esc(r.right)}</b></p><p class="muted">${esc(r.hint)}</p>`}
+      ${v.ranking && v.rank ? `<p class="muted">Ты на ${v.rank} месте</p>` : `<p class="muted">У класса уже ${v.classStars} ${star(true).replace('<svg', '<svg class="i"')}</p>`}
+    </section>`;
+  if (!r.correct) speak(`Правильный ответ: ${r.right}`);
+}
+
+function finish() {
+  const v = P.v;
+  app.innerHTML = `${header()}
+    <section class="card result ok pop">
+      <div class="m">${mascot('wow')}</div>
+      <div class="big">Игра окончена!</div>
+      <div class="stars">${Array.from({ length: v.total }, (_, i) => star(i < v.stars)).join('')}</div>
+      <p>У тебя ${v.stars} из ${v.total} звёзд${v.ranking && v.rank ? ` · ${v.rank} место` : ''}</p>
+      <p class="muted">Весь класс заработал ${v.classStars} звёзд. Молодцы!</p>
+      <a class="btn sun" href="/">К темам</a>
+    </section>`;
+  confetti();
+  P.stop && P.stop();
+}
+
+joinScreen();
+</script>
+</body>
+</html>
