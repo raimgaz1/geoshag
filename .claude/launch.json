@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "geoshag",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["geoshag-server/server.js"],
+      "port": 3000
+    }
+  ]
+}

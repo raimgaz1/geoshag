@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ГеоШаг · учитель</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;800;900&family=Nunito:wght@600;700;800;900&family=PT+Mono&display=swap">
+<style>
+/* Layout: the game's look, calmer — a working panel. Live tiles per bracelet on top, analysis below a tab.
+   One deliberate light look, like the game. Chart colours: validated categorical slots 1–3. */
+:root {
+  color-scheme: light;
+  --bg: #DCEEFF; --dot: #B7D6F5; --paper: #FFFFFF; --ink: #17171F; --ink-2: #4B4B5C; --muted: #898781;
+  --grid: #E1E0D9; --axis: #C3C2B7;
+  --sky: #7CC4FF; --sun: #FFD23F; --mint: #74E3B5; --lilac: #BBA8FF; --violet: #5B3DF0;
+  --ok: #0CA30C; --warn: #FAB219; --crit: #D03B3B; --off: #C3C2B7;
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --rest: #F0EFEC;
+  --display: 'Unbounded', 'Arial Black', sans-serif;
+  --body: 'Nunito', 'Segoe UI', system-ui, sans-serif;
+  --mono: 'PT Mono', ui-monospace, Consolas, monospace;
+  --line: 3px solid var(--ink);
+}
+* { box-sizing: border-box; }
+html { background: var(--bg); }
+body {
+  margin: 0; background-color: var(--bg); color: var(--ink); font-family: var(--body); font-weight: 600; font-size: 16px; line-height: 1.45;
+  background-image: radial-gradient(var(--dot) 2px, transparent 2.5px); background-size: 28px 28px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 48px;
+}
+h1, h2, h3 { font-family: var(--display); margin: 0; line-height: 1.15; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--violet); outline-offset: 2px; }
+.wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 20px; }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.muted { color: var(--ink-2); }
+
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; padding-top: 18px; }
+.top h1 { font-size: 22px; font-weight: 900; }
+.top h1 span { color: var(--violet); }
+.sp { flex: 1; }
+.pill { display: inline-flex; align-items: center; gap: 8px; background: var(--paper); border: var(--line); border-radius: 999px; padding: 4px 14px; font-weight: 800; box-shadow: 3px 3px 0 var(--ink); }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--off); }
+.dot.on { background: var(--ok); }
+a.pill { color: inherit; text-decoration: none; }
+
+.tabs { display: flex; gap: 8px; }
+.tab { border: var(--line); background: var(--paper); border-radius: 14px; padding: 8px 18px; font-weight: 900; box-shadow: 3px 3px 0 var(--ink); }
+.tab[aria-selected="true"] { background: var(--sun); }
+
+.btn { display: inline-flex; align-items: center; gap: 8px; border: var(--line); border-radius: 14px; padding: 9px 16px; background: var(--paper); font-weight: 900; box-shadow: 3px 3px 0 var(--ink); }
+.btn:active:not([disabled]) { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+.btn.main { background: var(--violet); color: #FFFFFF; }
+.btn.sun { background: var(--sun); }
+a.btn { color: inherit; text-decoration: none; }
+.btn.small { padding: 4px 10px; font-size: 14px; border-width: 2px; box-shadow: 2px 2px 0 var(--ink); }
+.btn[disabled] { opacity: 0.45; cursor: default; }
+.field { padding: 8px 12px; border: 2.5px solid var(--ink); border-radius: 10px; background: var(--paper); min-width: 0; }
+
+.panel { background: var(--paper); border: var(--line); border-radius: 20px; box-shadow: 6px 6px 0 var(--ink); padding: 20px; display: grid; gap: 14px; min-width: 0; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+
+/* ---------- live ---------- */
+.live { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.tile { background: var(--paper); border: var(--line); border-radius: 18px; padding: 14px; display: grid; gap: 8px; box-shadow: 4px 4px 0 var(--ink); border-top-width: 10px; min-width: 0; }
+.tile[data-state="ok"] { border-top-color: var(--ok); }
+.tile[data-state="warn"] { border-top-color: var(--warn); }
+.tile[data-state="crit"] { border-top-color: var(--crit); }
+.tile[data-state="off"] { border-top-color: var(--off); }
+.tile-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dev { font-family: var(--mono); font-size: 13px; background: var(--bg); border: 2px solid var(--ink); border-radius: 8px; padding: 1px 6px; }
+.who { font-family: var(--display); font-weight: 800; font-size: 18px; }
+.bpm { display: flex; align-items: baseline; gap: 8px; }
+.bpm strong { font-family: var(--display); font-size: 40px; font-weight: 900; line-height: 1; }
+.bpm span { color: var(--ink-2); font-weight: 800; }
+.state { font-weight: 900; font-size: 14px; display: flex; align-items: center; gap: 6px; }
+.state i { width: 12px; height: 12px; border-radius: 3px; border: 2px solid var(--ink); }
+.spark { width: 100%; height: 44px; display: block; }
+.last { font-size: 13px; color: var(--ink-2); min-height: 1.4em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.assign { display: flex; gap: 6px; }
+.assign .field { width: 100%; padding: 5px 8px; }
+.feed { display: grid; gap: 6px; max-height: 620px; overflow-y: auto; }
+.feed div { font-size: 14px; border-bottom: 1px solid var(--grid); padding-bottom: 6px; }
+.feed b { font-weight: 900; }
+.empty { color: var(--ink-2); padding: 18px; border: 2.5px dashed var(--ink-2); border-radius: 16px; background: var(--paper); }
+
+/* ---------- analysis ---------- */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.stat { border: 2.5px solid var(--ink); border-radius: 14px; padding: 10px 14px; display: grid; }
+.stat span { font-size: 13px; color: var(--ink-2); }
+.stat strong { font-family: var(--display); font-size: 26px; font-weight: 900; }
+.chart-box { position: relative; min-width: 0; }
+.chart-box svg { display: block; width: 100%; height: auto; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.tip {
+  position: absolute; pointer-events: none; background: var(--ink); color: #FFFFFF; border-radius: 10px; padding: 6px 10px;
+  font-size: 13px; white-space: nowrap; transform: translate(-50%, -110%);
+}
+.tbl { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th { font-size: 13px; color: var(--ink-2); font-weight: 800; }
+td.n { font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
+th.n { text-align: right; }
+.up { color: #B42318; font-weight: 900; }
+.down { color: #006300; font-weight: 900; }
+.ai-box { background: var(--bg); border: 2.5px dashed var(--ink); border-radius: 14px; padding: 12px 16px; white-space: pre-wrap; }
+
+.login { max-width: 420px; margin: 12vh auto 0; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: 20px; background: var(--ink); color: #FFFFFF; padding: 10px 18px; border-radius: 12px; font-weight: 800; }
+@media (max-width: 860px) { .live { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap" id="root"></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pad = n => String(n).padStart(2, '0');
+const hm = t => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const hms = t => { const d = new Date(t); return `${hm(t)}:${pad(d.getSeconds())}`; };
+const r1 = x => x == null ? '—' : (Math.round(x * 10) / 10).toString().replace('.', ',');
+let KEY = '';
+try { KEY = sessionStorage.getItem('geoshag-teacher') || ''; } catch (e) {}
+
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 2600); }
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, { ...opts, headers: { 'content-type': 'application/json', 'x-teacher-key': KEY, ...(opts.headers || {}) } });
+  if (res.status === 401) { KEY = ''; try { sessionStorage.removeItem('geoshag-teacher'); } catch (e) {} login('Неверный пароль'); throw new Error('auth'); }
+  return res.json();
+}
+
+function copyText(text) {
+  const done = () => toast('Скопировано. Вставьте в Google Таблицы или Excel');
+  try { navigator.clipboard.writeText(text).then(done, () => toast('Не удалось скопировать')); } catch (e) { toast('Не удалось скопировать'); }
+}
+
+/* ---------- login ---------- */
+function login(err) {
+  $('#root').innerHTML = `
+    <form class="panel login" id="login-form">
+      <h1 style="font-size:22px">Панель учителя</h1>
+      <p class="muted">Введите пароль учителя (переменная TEACHER_KEY на сервере).</p>
+      <input class="field" id="pass" type="password" autocomplete="current-password" placeholder="Пароль">
+      ${err ? `<p style="color:var(--crit);margin:0;font-weight:900">${esc(err)}</p>` : ''}
+      <button class="btn main" type="submit">Войти</button>
+    </form>`;
+  $('#pass').focus();
+  $('#login-form').onsubmit = async e => {
+    e.preventDefault(); KEY = $('#pass').value;
+    try { sessionStorage.setItem('geoshag-teacher', KEY); } catch (e) {}
+    try { await api('/api/teacher/state'); start(); } catch (e) {}
+  };
+}
+
+/* ---------- state ---------- */
+const S = {
+  tab: 'live', assignments: [], devices: new Map(), hist: new Map(), events: [], es: null, connected: false,
+  rest: null // { start, end } rest window of the current session (from teacher marks)
+};
+const studentOf = dev => (S.assignments.find(a => a.device === dev) || {}).student;
+const deviceOf = st => (S.assignments.find(a => a.student === st) || {}).device;
+
+function restMean(dev) {
+  if (!S.rest || !S.rest.end) return null;
+  const pts = (S.hist.get(dev) || []).filter(p => p.t >= S.rest.start && p.t <= S.rest.end);
+  return pts.length >= 5 ? pts.reduce((s, p) => s + p.bpm, 0) / pts.length : null;
+}
+
+async function start() {
+  $('#root').innerHTML = `
+    <header class="top">
+      <h1>Гео<span>Шаг</span> · учитель</h1>
+      <div class="tabs" role="tablist">
+        <button class="tab" role="tab" data-tab="live">Урок сейчас</button>
+        <button class="tab" role="tab" data-tab="analysis">Анализ</button>
+      </div>
+      <span class="sp"></span>
+      <span class="pill"><i class="dot" id="conn"></i><span id="conn-text">подключение…</span></span>
+      <span class="pill mono" id="clock">--:--:--</span>
+      <a class="pill" href="/" target="_blank" rel="noopener">Открыть игру</a>
+    </header>
+    <main id="view"></main>`;
+  document.querySelectorAll('.tab').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; render(); });
+  setInterval(() => { $('#clock').textContent = hms(Date.now()); if (S.tab === 'live') renderTiles(); }, 1000);
+  const st = await api('/api/teacher/state');
+  S.assignments = st.assignments; S.events = st.events.reverse();
+  for (const d of st.devices) S.devices.set(d.device, d);
+  const rs = [...S.events].reverse().find(e => e.event === 'покой: начало');
+  if (rs) { const re = S.events.find(e => e.event === 'покой: конец' && e.t > rs.t); S.rest = { start: rs.t, end: re ? re.t : null }; }
+  connect();
+  render();
+}
+
+function connect() {
+  if (S.es) S.es.close();
+  S.es = new EventSource(`/api/teacher/live?key=${encodeURIComponent(KEY)}`);
+  S.es.onopen = () => setConn(true);
+  S.es.onerror = () => setConn(false);
+  S.es.addEventListener('hr', e => {
+    const d = JSON.parse(e.data);
+    S.devices.set(d.device, { ...d, seen: Date.now() });
+    if (d.bpm) {
+      const h = S.hist.get(d.device) || [];
+      h.push({ t: Date.now(), bpm: d.bpm });
+      while (h.length && Date.now() - h[0].t > 15 * 60000) h.shift();
+      S.hist.set(d.device, h);
+    }
+  });
+  S.es.addEventListener('event', e => {
+    const ev = JSON.parse(e.data);
+    S.events.push(ev); if (S.events.length > 300) S.events.shift();
+    if (S.tab === 'live') renderFeed();
+  });
+  S.es.addEventListener('assign', e => { S.assignments = JSON.parse(e.data).assignments; if (S.tab === 'live') renderLive(); });
+}
+function setConn(on) {
+  S.connected = on; const d = $('#conn'); if (!d) return;
+  d.classList.toggle('on', on); $('#conn-text').textContent = on ? 'данные идут' : 'нет связи';
+}
+
+function render() {
+  document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === S.tab));
+  if (S.tab === 'live') renderLive(); else renderAnalysis();
+}
+
+/* ---------- live tab ---------- */
+function renderLive() {
+  $('#view').innerHTML = `
+    <div class="live">
+      <section style="display:grid;gap:14px;min-width:0">
+        <div class="panel">
+          <div class="row">
+            <h2 style="font-size:17px">Пульс в покое</h2>
+            <span class="muted" id="rest-text"></span>
+            <span class="sp"></span>
+            <button class="btn sun" id="rest-btn"></button>
+          </div>
+        </div>
+        <div class="tiles" id="tiles"></div>
+      </section>
+      <aside class="panel">
+        <h2 style="font-size:17px">События урока</h2>
+        <div class="feed" id="feed"></div>
+      </aside>
+    </div>`;
+  $('#rest-btn').onclick = toggleRest;
+  renderRest(); renderTiles(); renderFeed();
+}
+
+function renderRest() {
+  const btn = $('#rest-btn'); if (!btn) return;
+  const running = S.rest && !S.rest.end;
+  btn.textContent = running ? 'Закончить замер' : 'Начать замер покоя';
+  $('#rest-text').textContent = running ? `идёт с ${hms(S.rest.start)} — дети спокойно сидят 3 минуты`
+    : S.rest ? `записан: ${hm(S.rest.start)}–${hm(S.rest.end)}` : 'перед уроком попросите детей 3 минуты спокойно посидеть';
+}
+async function toggleRest() {
+  const running = S.rest && !S.rest.end;
+  await api('/api/teacher/mark', { method: 'POST', body: JSON.stringify({ event: running ? 'покой: конец' : 'покой: начало' }) });
+  if (running) S.rest.end = Date.now(); else S.rest = { start: Date.now(), end: null };
+  renderRest(); renderTiles();
+}
+
+function tileState(dev, d) {
+  if (!d || !d.seen || Date.now() - d.seen > 10000) return ['off', 'нет сигнала'];
+  if (d.contact === false || !d.bpm) return ['off', 'датчик не касается кожи'];
+  const base = restMean(dev);
+  if (base == null) return ['ok', 'покой ещё не записан'];
+  const delta = d.bpm - base;
+  if (delta >= 20) return ['crit', `сильное волнение, +${Math.round(delta)}`];
+  if (delta >= 10) return ['warn', `волнуется, +${Math.round(delta)}`];
+  return ['ok', `спокоен, ${delta >= 0 ? '+' : ''}${Math.round(delta)}`];
+}
+
+function spark(dev) {
+  const pts = (S.hist.get(dev) || []).filter(p => Date.now() - p.t < 180000);
+  if (pts.length < 2) return '<svg class="spark" viewBox="0 0 200 44" aria-hidden="true"></svg>';
+  const t0 = Date.now() - 180000, lo = Math.min(...pts.map(p => p.bpm)) - 3, hi = Math.max(...pts.map(p => p.bpm)) + 3;
+  const xy = pts.map(p => `${((p.t - t0) / 180000 * 200).toFixed(1)},${(42 - (p.bpm - lo) / (hi - lo) * 40).toFixed(1)}`);
+  const last = xy[xy.length - 1].split(',');
+  return `<svg class="spark" viewBox="0 0 200 44" preserveAspectRatio="none" aria-hidden="true">
+    <polyline points="${xy.join(' ')}" fill="none" stroke="var(--s1)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
+    <circle cx="${last[0]}" cy="${last[1]}" r="3" fill="var(--s1)"/></svg>`;
+}
+
+function lastEvent(student) {
+  for (let i = S.events.length - 1; i >= 0; i--) {
+    const e = S.events[i];
+    if (e.student === student && !e.event.startsWith('покой')) return `${e.event}${e.detail ? ' · ' + e.detail : ''} · ${Math.round((Date.now() - e.t) / 1000)} с назад`;
+  }
+  return '';
+}
+
+function renderTiles() {
+  const box = $('#tiles'); if (!box) return;
+  const active = document.activeElement && document.activeElement.closest && document.activeElement.closest('.assign');
+  if (active) return; // don't wipe a code the teacher is typing
+  const devs = new Set([...S.assignments.map(a => a.device), ...[...S.devices.entries()].filter(([, d]) => Date.now() - d.seen < 60000).map(([k]) => k)]);
+  if (!devs.size) { box.innerHTML = '<div class="empty">Браслеты ещё не подключились. Включите браслеты (или запустите симулятор) — они появятся здесь сами.</div>'; return; }
+  box.innerHTML = [...devs].sort().map(dev => {
+    const d = S.devices.get(dev), who = studentOf(dev), [state, label] = tileState(dev, d);
+    return `<article class="tile" data-state="${state}">
+      <div class="tile-head"><span class="dev">${esc(dev)}</span>
+        ${who ? `<button class="btn small" data-unassign="${esc(dev)}">Отвязать</button>` : ''}</div>
+      ${who ? `<div class="who">${esc(who)}</div>` : `<form class="assign" data-dev="${esc(dev)}"><input class="field" placeholder="Код ученика" aria-label="Код ученика для ${esc(dev)}"><button class="btn small" type="submit">OK</button></form>`}
+      <div class="bpm"><strong>${d && d.bpm && state !== 'off' ? d.bpm : '—'}</strong><span>уд/мин</span></div>
+      <div class="state"><i style="background:var(--${state === 'ok' ? 'ok' : state === 'warn' ? 'warn' : state === 'crit' ? 'crit' : 'off'})"></i>${esc(label)}</div>
+      ${spark(dev)}
+      <div class="last">${who ? esc(lastEvent(who)) : 'не привязан к ученику'}</div>
+    </article>`;
+  }).join('');
+  box.querySelectorAll('[data-unassign]').forEach(b => b.onclick = async () => { await api('/api/teacher/unassign', { method: 'POST', body: JSON.stringify({ device: b.dataset.unassign }) }); });
+  box.querySelectorAll('form.assign').forEach(f => f.onsubmit = async e => {
+    e.preventDefault(); const student = f.querySelector('input').value.trim(); if (!student) return;
+    f.querySelector('input').blur();
+    await api('/api/teacher/assign', { method: 'POST', body: JSON.stringify({ device: f.dataset.dev, student }) });
+  });
+}
+
+function renderFeed() {
+  const box = $('#feed'); if (!box) return;
+  const list = S.events.slice(-40).reverse();
+  box.innerHTML = list.length ? list.map(e => `<div><span class="mono muted">${hms(e.t)}</span> <b>${esc(e.student)}</b> · ${esc(e.event)}${e.detail ? ` <span class="muted">· ${esc(e.detail)}</span>` : ''}</div>`).join('')
+    : '<p class="muted">Здесь появятся действия детей в игре.</p>';
+}
+
+/* ---------- analysis maths ---------- */
+const CATS = [
+  ['Ошибка', e => e === 'ошибка'],
+  ['Подсказка', e => e === 'подсказка'],
+  ['Помощь ИИ', e => e.startsWith('ИИ:')],
+  ['Объяснение проще (без ИИ)', e => e === 'объясни проще'],
+  ['Верный ответ', e => e === 'верно'],
+  ['Новый вопрос', e => e === 'вопрос'],
+  ['Новая карточка', e => e === 'карточка']
+];
+const catOf = ev => (CATS.find(([, f]) => f(ev)) || [null])[0];
+const isHelp = ev => ev === 'подсказка' || ev === 'объясни проще' || ev.startsWith('ИИ:');
+
+function series(beats) {
+  const raw = beats.map(b => ({ t: b.t, bpm: 60000 / b.ibi }));
+  return raw.map((p, i) => {
+    const w = raw.slice(Math.max(0, i - 2), i + 3).map(q => q.bpm).sort((a, b) => a - b);
+    return { t: p.t, bpm: w[Math.floor(w.length / 2)] };
+  });
+}
+function meanIn(pts, a, b) {
+  const v = pts.filter(p => p.t >= a && p.t < b);
+  return v.length >= 3 ? v.reduce((s, p) => s + p.bpm, 0) / v.length : null;
+}
+function analyse(d) {
+  const pts = series(d.beats);
+  const evs = d.events;
+  const rs = evs.find(e => e.event === 'покой: начало'), re = rs && evs.find(e => e.event === 'покой: конец' && e.t > rs.t);
+  const rest = rs && re ? [rs.t, re.t] : pts.length ? [pts[0].t, pts[0].t + 120000] : null;
+  const game = evs.filter(e => !e.event.startsWith('покой'));
+  const lesson = game.length ? [game[0].t, game[game.length - 1].t + 30000] : null;
+  const restMean = rest ? meanIn(pts, rest[0], rest[1]) : null;
+  const lessonMean = lesson ? meanIn(pts, lesson[0], lesson[1]) : null;
+  const lessonPts = lesson ? pts.filter(p => p.t >= lesson[0] && p.t < lesson[1]) : [];
+  const max = lessonPts.length ? Math.max(...lessonPts.map(p => p.bpm)) : null;
+  const modes = game.map(e => e.mode).filter(Boolean);
+  const mode = modes.length ? modes.sort((a, b) => modes.filter(x => x === b).length - modes.filter(x => x === a).length)[0] : '—';
+  const reactions = CATS.map(([name]) => {
+    const list = game.filter(e => catOf(e.event) === name).map(e => {
+      const before = meanIn(pts, e.t - 20000, e.t), after = meanIn(pts, e.t, e.t + 20000);
+      return before != null && after != null ? { before, after } : null;
+    }).filter(Boolean);
+    const n = game.filter(e => catOf(e.event) === name).length;
+    const avg = k => list.length ? list.reduce((s, x) => s + x[k], 0) / list.length : null;
+    return { name, n, measured: list.length, before: avg('before'), after: avg('after'), delta: list.length ? avg('after') - avg('before') : null };
+  }).filter(r => r.n);
+  return { pts, rest, lesson, restMean, lessonMean, max, mode, reactions, events: game };
+}
+
+/* ---------- analysis tab ---------- */
+const A = { date: new Date().toISOString().slice(0, 10), student: '', students: [], data: null, result: null };
+
+async function renderAnalysis() {
+  if (!A.date) A.date = new Date().toISOString().slice(0, 10);
+  $('#view').innerHTML = `
+    <div class="wrap" style="max-width:none">
+      <div class="panel">
+        <div class="row">
+          <label>День <input class="field" type="date" id="a-date" value="${A.date}"></label>
+          <label>Ученик <select class="field" id="a-student"><option value="">— выберите —</option></select></label>
+          <button class="btn main" id="a-show">Показать</button>
+          <span class="sp"></span>
+          <button class="btn" id="a-groups">Сравнить группы за день</button>
+        </div>
+        <div class="row">
+          <span class="muted">Резервная копия всех данных (CSV):</span>
+          <a class="btn small" href="/api/teacher/export.csv?what=events&key=${encodeURIComponent(KEY)}">События</a>
+          <a class="btn small" href="/api/teacher/export.csv?what=beats&key=${encodeURIComponent(KEY)}">Пульс</a>
+          <a class="btn small" href="/api/teacher/export.csv?what=assignments&key=${encodeURIComponent(KEY)}">Браслеты</a>
+        </div>
+      </div>
+      <div id="a-out"></div>
+    </div>`;
+  try { A.students = await api('/api/teacher/students'); } catch (e) { return; }
+  $('#a-student').innerHTML += A.students.map(s => `<option ${s === A.student ? 'selected' : ''}>${esc(s)}</option>`).join('');
+  $('#a-date').onchange = e => { A.date = e.target.value; };
+  $('#a-student').onchange = e => { A.student = e.target.value; };
+  $('#a-show').onclick = showStudent;
+  $('#a-groups').onclick = showGroups;
+  if (A.result) drawStudent();
+}
+function dayRange() { const from = new Date(A.date + 'T00:00:00').getTime(); return [from, from + 86400000]; }
+
+async function showStudent() {
+  if (!A.student) { toast('Выберите ученика'); return; }
+  const [from, to] = dayRange();
+  $('#a-out').innerHTML = '<div class="panel muted">Загружаю…</div>';
+  const [d] = await api(`/api/teacher/analysis?student=${encodeURIComponent(A.student)}&from=${from}&to=${to}`);
+  A.data = d; A.result = analyse(d);
+  drawStudent();
+}
+
+function drawStudent() {
+  const d = A.data, r = A.result;
+  if (!d.beats.length && !d.events.length) { $('#a-out').innerHTML = '<div class="empty">За этот день нет данных этого ученика.</div>'; return; }
+  const delta = r.restMean != null && r.lessonMean != null ? r.lessonMean - r.restMean : null;
+  $('#a-out').innerHTML = `
+    <div class="panel">
+      <div class="row"><h2 style="font-size:18px">${esc(d.student)}</h2><span class="muted">${esc(r.mode)} · браслет ${esc(d.devices.join(', ') || '—')}</span></div>
+      <div class="stats">
+        <div class="stat"><span>Пульс в покое</span><strong>${r1(r.restMean)}</strong></div>
+        <div class="stat"><span>Средний на уроке</span><strong>${r1(r.lessonMean)}</strong></div>
+        <div class="stat"><span>Урок минус покой</span><strong class="${delta > 0 ? 'up' : 'down'}">${delta == null ? '—' : (delta > 0 ? '+' : '') + r1(delta)}</strong></div>
+        <div class="stat"><span>Максимум на уроке</span><strong>${r1(r.max)}</strong></div>
+      </div>
+      <h3 style="font-size:15px">Пульс за урок, уд/мин</h3>
+      <div class="legend">
+        <span><svg width="22" height="10"><line x1="0" y1="5" x2="22" y2="5" stroke="var(--s1)" stroke-width="2"/></svg>Пульс</span>
+        <span><svg width="12" height="12"><path d="M1 1h10L6 11z" fill="var(--s2)"/></svg>Ошибка</span>
+        <span><svg width="12" height="12"><circle cx="6" cy="6" r="5" fill="var(--s3)"/></svg>Подсказка / помощь ИИ</span>
+        <span><svg width="18" height="12"><rect width="18" height="12" fill="var(--rest)" stroke="var(--axis)"/></svg>Замер покоя</span>
+      </div>
+      <div class="chart-box" id="chart"></div>
+      <h3 style="font-size:15px">Как пульс менялся после событий (20 с до и 20 с после)</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Событие</th><th class="n">Сколько раз</th><th class="n">До</th><th class="n">После</th><th class="n">Изменение</th></tr></thead>
+        <tbody>${r.reactions.map(x => `<tr><td>${x.name}</td><td class="n">${x.n}</td><td class="n">${r1(x.before)}</td><td class="n">${r1(x.after)}</td>
+          <td class="n ${x.delta > 0 ? 'up' : x.delta < 0 ? 'down' : ''}">${x.delta == null ? '—' : (x.delta > 0 ? '+' : '') + r1(x.delta)}</td></tr>`).join('')}</tbody>
+      </table></div>
+      <p class="muted" style="margin:0;font-size:14px">Разбор ошибки от ИИ приходит сразу после ошибки, поэтому их реакции на пульс частично смешиваются. Чистый эффект помощи ИИ точнее видно в сравнении групп «с ИИ» и «без ИИ».</p>
+      <div class="row">
+        <button class="btn" id="copy-r">Скопировать таблицу</button>
+        <button class="btn sun" id="ai-r">Вывод ИИ</button>
+      </div>
+      <div id="ai-out"></div>
+    </div>`;
+  drawChart();
+  $('#copy-r').onclick = () => copyText(['Ученик\tРежим\tСобытие\tСколько раз\tДо\tПосле\tИзменение']
+    .concat(r.reactions.map(x => [d.student, r.mode, x.name, x.n, r1(x.before), r1(x.after), r1(x.delta)].join('\t'))).join('\n'));
+  $('#ai-r').onclick = async () => {
+    $('#ai-out').innerHTML = '<div class="ai-box">Думаю…</div>';
+    const facts = { ученик: d.student, режим: r.mode, пульс_в_покое: r1(r.restMean), средний_на_уроке: r1(r.lessonMean), максимум: r1(r.max),
+      реакции: r.reactions.map(x => ({ событие: x.name, раз: x.n, до: r1(x.before), после: r1(x.after), изменение: r1(x.delta) })) };
+    const out = await api('/api/teacher/ai-summary', { method: 'POST', body: JSON.stringify({ facts }) });
+    $('#ai-out').innerHTML = '<div class="ai-box"></div>';
+    $('#ai-out .ai-box').textContent = out.text || (out.error === 'no_key' ? 'ИИ не подключён: на сервере не задан ANTHROPIC_API_KEY.' : 'ИИ сейчас не ответил. Попробуйте позже.');
+  };
+}
+
+function drawChart() {
+  const box = $('#chart'), r = A.result; if (!box) return;
+  const pts = r.lesson ? r.pts.filter(p => p.t >= Math.min(r.lesson[0], r.rest ? r.rest[0] : Infinity) - 30000 && p.t <= r.lesson[1]) : r.pts;
+  if (pts.length < 2) { box.innerHTML = '<p class="muted">Нет данных пульса за это время. Проверьте, был ли браслет привязан к ученику.</p>'; return; }
+  const W = Math.max(320, box.clientWidth), H = 320, L = 44, R = 16, T = 44, B = 28;
+  const t0 = pts[0].t, t1 = pts[pts.length - 1].t;
+  const lo = Math.floor((Math.min(...pts.map(p => p.bpm)) - 5) / 10) * 10, hi = Math.ceil((Math.max(...pts.map(p => p.bpm)) + 5) / 10) * 10;
+  const X = t => L + (t - t0) / (t1 - t0) * (W - L - R), Y = v => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+  const step = (hi - lo) / 10 > 5 ? 20 : 10;
+  let g = '';
+  for (let v = lo; v <= hi; v += step) g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end" font-size="12" fill="var(--muted)" font-family="PT Mono, monospace">${v}</text>`;
+  const span = (t1 - t0) / 60000, every = [1, 2, 5, 10, 15, 30, 60].find(m => span / m <= 7) || 60;
+  for (let t = Math.ceil(t0 / (every * 60000)) * every * 60000; t <= t1; t += every * 60000)
+    g += `<text x="${X(t)}" y="${H - 8}" text-anchor="middle" font-size="12" fill="var(--muted)" font-family="PT Mono, monospace">${hm(t)}</text>`;
+  let rest = '';
+  if (r.rest && r.rest[1] > t0) rest = `<rect x="${X(Math.max(r.rest[0], t0))}" y="${T}" width="${Math.max(2, X(Math.min(r.rest[1], t1)) - X(Math.max(r.rest[0], t0)))}" height="${H - T - B}" fill="var(--rest)"/>
+    <text x="${X(Math.max(r.rest[0], t0)) + 6}" y="${T + 16}" font-size="12" fill="var(--ink-2)">покой</text>`;
+  const marks = r.events.filter(e => e.t >= t0 && e.t <= t1 && (e.event === 'ошибка' || isHelp(e.event))).map(e => {
+    const x = X(e.t);
+    return e.event === 'ошибка'
+      ? `<line x1="${x}" x2="${x}" y1="${T}" y2="${H - B}" stroke="var(--s2)" stroke-opacity=".35"/><path d="M${x - 6} ${T - 38}h12l-6 11z" fill="var(--s2)" stroke="#fff" stroke-width="2"/>`
+      : `<line x1="${x}" x2="${x}" y1="${T}" y2="${H - B}" stroke="var(--s3)" stroke-opacity=".35"/><circle cx="${x}" cy="${T - 11}" r="6" fill="var(--s3)" stroke="#fff" stroke-width="2"/>`;
+  }).join('');
+  const line = pts.map(p => `${X(p.t).toFixed(1)},${Y(p.bpm).toFixed(1)}`).join(' ');
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Пульс ученика за урок">
+    ${rest}${g}<line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" stroke="var(--axis)"/>
+    ${marks}<polyline points="${line}" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round"/>
+    <g id="hover" visibility="hidden"><line id="hx" y1="${T}" y2="${H - B}" stroke="var(--ink-2)" stroke-dasharray="3 3"/><circle id="hd" r="5" fill="var(--s1)" stroke="#fff" stroke-width="2"/></g>
+    <rect x="${L}" y="0" width="${W - L - R}" height="${H}" fill="transparent" id="hit"/></svg><div class="tip" id="tip" hidden></div>`;
+  const svg = box.querySelector('svg'), tip = $('#tip');
+  $('#hit').onmousemove = e => {
+    const rect = svg.getBoundingClientRect(), sx = (e.clientX - rect.left) / rect.width * W;
+    const t = t0 + (sx - L) / (W - L - R) * (t1 - t0);
+    let lo2 = 0, hi2 = pts.length - 1;
+    while (hi2 - lo2 > 1) { const m = (lo2 + hi2) >> 1; if (pts[m].t < t) lo2 = m; else hi2 = m; }
+    const p = Math.abs(pts[lo2].t - t) < Math.abs(pts[hi2].t - t) ? pts[lo2] : pts[hi2];
+    const ev = r.events.filter(x => Math.abs(x.t - p.t) < 10000).map(x => x.event).slice(0, 2).join(', ');
+    $('#hover').setAttribute('visibility', 'visible');
+    $('#hx').setAttribute('x1', X(p.t)); $('#hx').setAttribute('x2', X(p.t));
+    $('#hd').setAttribute('cx', X(p.t)); $('#hd').setAttribute('cy', Y(p.bpm));
+    tip.hidden = false; tip.style.left = `${X(p.t) / W * rect.width}px`; tip.style.top = `${Y(p.bpm) / H * rect.height}px`;
+    tip.textContent = `${hms(p.t)} · ${Math.round(p.bpm)} уд/мин${ev ? ' · ' + ev : ''}`;
+  };
+  $('#hit').onmouseleave = () => { $('#hover').setAttribute('visibility', 'hidden'); tip.hidden = true; };
+}
+window.addEventListener('resize', () => { if (S.tab === 'analysis' && A.result) drawChart(); });
+
+async function showGroups() {
+  const [from, to] = dayRange();
+  $('#a-out').innerHTML = '<div class="panel muted">Загружаю…</div>';
+  const all = await api(`/api/teacher/analysis?from=${from}&to=${to}`);
+  A.result = null;
+  const rows = all.map(d => ({ d, r: analyse(d) })).filter(x => x.r.lessonMean != null);
+  if (!rows.length) { $('#a-out').innerHTML = '<div class="empty">За этот день нет уроков с данными пульса.</div>'; return; }
+  const err = x => (x.r.reactions.find(y => y.name === 'Ошибка') || {}).delta ?? null;
+  const groups = {};
+  for (const x of rows) (groups[x.r.mode] = groups[x.r.mode] || []).push(x);
+  const avg = (list, f) => { const v = list.map(f).filter(n => n != null); return v.length ? v.reduce((s, n) => s + n, 0) / v.length : null; };
+  const summary = Object.entries(groups).map(([mode, list]) => ({
+    mode, n: list.length, rest: avg(list, x => x.r.restMean), lesson: avg(list, x => x.r.lessonMean),
+    delta: avg(list, x => x.r.restMean != null ? x.r.lessonMean - x.r.restMean : null), err: avg(list, err)
+  }));
+  $('#a-out').innerHTML = `
+    <div class="panel">
+      <h2 style="font-size:18px">Сравнение групп</h2>
+      <p class="muted" style="margin:0">Средние по ученикам. Режим ученика — «с ИИ» или «без ИИ» по его событиям в игре. Для научного вывода разницу нужно проверить статистикой (U-критерий Манна–Уитни).</p>
+      <div class="tbl"><table>
+        <thead><tr><th>Группа</th><th class="n">Учеников</th><th class="n">Покой</th><th class="n">Урок</th><th class="n">Урок − покой</th><th class="n">Реакция на ошибку</th></tr></thead>
+        <tbody>${summary.map(s => `<tr><td><b>${esc(s.mode)}</b></td><td class="n">${s.n}</td><td class="n">${r1(s.rest)}</td><td class="n">${r1(s.lesson)}</td><td class="n">${r1(s.delta)}</td><td class="n">${r1(s.err)}</td></tr>`).join('')}</tbody>
+      </table></div>
+      <h3 style="font-size:15px">По ученикам</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Ученик</th><th>Группа</th><th class="n">Покой</th><th class="n">Урок</th><th class="n">Урок − покой</th><th class="n">Максимум</th><th class="n">Реакция на ошибку</th></tr></thead>
+        <tbody>${rows.map(x => `<tr><td>${esc(x.d.student)}</td><td>${esc(x.r.mode)}</td><td class="n">${r1(x.r.restMean)}</td><td class="n">${r1(x.r.lessonMean)}</td>
+          <td class="n">${x.r.restMean != null ? r1(x.r.lessonMean - x.r.restMean) : '—'}</td><td class="n">${r1(x.r.max)}</td><td class="n">${r1(err(x))}</td></tr>`).join('')}</tbody>
+      </table></div>
+      <div class="row"><button class="btn" id="copy-g">Скопировать по ученикам</button></div>
+    </div>`;
+  $('#copy-g').onclick = () => copyText(['Ученик\tГруппа\tПокой\tУрок\tУрок − покой\tМаксимум\tРеакция на ошибку']
+    .concat(rows.map(x => [x.d.student, x.r.mode, r1(x.r.restMean), r1(x.r.lessonMean), x.r.restMean != null ? r1(x.r.lessonMean - x.r.restMean) : '', r1(x.r.max), r1(err(x))].join('\t'))).join('\n'));
+}
+
+if (KEY) api('/api/teacher/state').then(start, () => {}); else login();
+</script>
+</body>
+</html>

@@ -1,0 +1,897 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}</style>
+</head>
+<body>
+<title>ГеоШаг</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800;900&family=Nunito:wght@600;700;800;900&family=PT+Mono&display=swap">
+<style>
+/* Layout: a classroom game. Sky-blue dotted board, chunky white cards with ink outlines and hard shadows,
+   each topic its own bright tile, a globe mascot who talks in speech bubbles (and carries the AI answers).
+   One deliberate light look for the classroom; "Спокойный режим" removes motion for sensitive kids. */
+:root {
+  color-scheme: light;
+  --bg: #DCEEFF; --dot: #B7D6F5; --paper: #FFFFFF; --ink: #17171F; --ink-2: #4B4B5C;
+  --sky: #7CC4FF; --sun: #FFD23F; --pink: #FF9DC2; --mint: #74E3B5; --lilac: #BBA8FF; --coral: #FF9466;
+  --violet: #5B3DF0; --good: #22B566; --good-tint: #D3F5E2; --bad: #F2545B; --bad-tint: #FFE0E1;
+  --display: 'Unbounded', 'Arial Black', sans-serif;
+  --body: 'Nunito', 'Segoe UI', system-ui, sans-serif;
+  --mono: 'PT Mono', ui-monospace, Consolas, monospace;
+  --line: 3px solid var(--ink);
+  --shadow: 5px 5px 0 var(--ink);
+  --fs: 18px;
+}
+:root.big { --fs: 22px; }
+
+* { box-sizing: border-box; }
+html { background: var(--bg); }
+body {
+  background-color: var(--bg); color: var(--ink); font-family: var(--body); font-size: var(--fs); line-height: 1.5; font-weight: 600;
+  background-image: radial-gradient(var(--dot) 2px, transparent 2.5px); background-size: 28px 28px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 64px; min-height: 100%;
+}
+h1, h2, h3 { font-family: var(--display); margin: 0; line-height: 1.15; text-wrap: balance; }
+p { margin: 0; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 4px solid var(--violet); outline-offset: 3px; }
+.wrap { max-width: 860px; margin: 0 auto; display: grid; gap: 26px; }
+svg.i { width: 1.1em; height: 1.1em; flex: none; }
+
+/* ---------- top bar ---------- */
+.top { display: grid; gap: 14px; padding-top: 18px; }
+.top-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.logo { background: none; border: 0; padding: 0; font-family: var(--display); font-weight: 900; font-size: 34px; letter-spacing: -0.02em; line-height: 1; }
+.logo span {
+  display: inline-block; -webkit-text-stroke: 2.5px var(--ink); paint-order: stroke fill; text-shadow: 3px 3px 0 var(--ink);
+}
+.logo span:nth-child(1) { color: var(--sky); transform: rotate(-4deg); }
+.logo span:nth-child(2) { color: var(--sun); }
+.logo span:nth-child(3) { color: var(--pink); transform: rotate(3deg); }
+.logo span:nth-child(4) { color: var(--mint); transform: translateY(2px); }
+.logo span:nth-child(5) { color: var(--lilac); transform: rotate(-3deg); }
+.logo span:nth-child(6) { color: var(--coral); }
+.pills { display: flex; gap: 10px; align-items: center; }
+.pill {
+  display: inline-flex; align-items: center; gap: 6px; background: var(--paper); border: var(--line); border-radius: 999px;
+  padding: 5px 14px; font-weight: 800; box-shadow: 3px 3px 0 var(--ink); font-size: 16px;
+}
+.pill.stars { background: var(--sun); }
+.pill .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.toggles { display: flex; flex-wrap: wrap; gap: 8px; font-size: 15px; }
+.tog {
+  border: 2.5px solid var(--ink); background: var(--paper); border-radius: 999px; padding: 5px 13px 5px 9px; font-weight: 800;
+  display: inline-flex; align-items: center; gap: 7px;
+}
+.tog::before { content: ""; width: 14px; height: 14px; border-radius: 50%; border: 2.5px solid var(--ink); background: var(--paper); }
+.tog[aria-pressed="true"] { background: var(--mint); }
+.tog[aria-pressed="true"]::before { background: var(--ink); }
+.tog.plain { margin-left: auto; padding-left: 13px; background: var(--lilac); }
+.tog.plain::before { display: none; }
+
+/* ---------- mascot + speech bubble ---------- */
+.guide { display: flex; align-items: flex-end; gap: 14px; }
+.guide .m { width: 92px; flex: none; }
+.mascot { width: 100%; height: auto; display: block; }
+.bubble {
+  position: relative; flex: 1; min-width: 0; background: var(--paper); border: var(--line); border-radius: 22px;
+  padding: 14px 18px; box-shadow: var(--shadow); display: grid; gap: 2px; margin-bottom: 18px;
+}
+.bubble::before {
+  content: ""; position: absolute; left: -12px; bottom: 16px; width: 20px; height: 20px; background: var(--paper);
+  border-left: var(--line); border-bottom: var(--line); transform: rotate(45deg) skew(8deg, 8deg);
+}
+.who { font-family: var(--display); font-size: 12px; font-weight: 800; color: var(--violet); text-transform: uppercase; letter-spacing: 0.06em; }
+.txt { white-space: pre-wrap; font-weight: 700; }
+
+/* ---------- home ---------- */
+.hero { display: grid; gap: 18px; }
+.hero h1 { font-size: 2.05em; font-weight: 900; }
+.hero h1 em { font-style: normal; background: var(--sun); border: var(--line); border-radius: 14px; padding: 0 10px; box-shadow: 4px 4px 0 var(--ink); display: inline-block; transform: rotate(-2deg); }
+.codebox {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; background: var(--paper); border: var(--line);
+  border-radius: 20px; padding: 14px 18px; box-shadow: var(--shadow); justify-self: start; max-width: 100%;
+}
+.codebox label { font-family: var(--display); font-weight: 800; font-size: 0.85em; }
+.field {
+  font: inherit; font-weight: 800; padding: 9px 14px; border: var(--line); border-radius: 12px; background: var(--bg); color: var(--ink); min-width: 0;
+}
+#code { width: 7em; font-family: var(--mono); font-size: 1.1em; text-align: center; letter-spacing: 0.08em; }
+.err { color: var(--bad); font-weight: 800; font-size: 0.85em; }
+
+.tiles { display: flex; flex-wrap: wrap; gap: 20px; }
+.tile {
+  --tc: var(--sky);
+  flex: 1 1 240px; position: relative; text-align: left; background: var(--tc); border: var(--line); border-radius: 24px; box-shadow: var(--shadow);
+  padding: 18px; display: grid; gap: 12px; min-height: 190px; align-content: space-between;
+}
+.tile:hover { transform: translate(-2px, -2px) rotate(-0.6deg); box-shadow: 8px 8px 0 var(--ink); }
+.tile:active { transform: translate(3px, 3px); box-shadow: 2px 2px 0 var(--ink); }
+.tile .ic { width: 64px; height: 64px; border-radius: 50%; background: var(--paper); border: var(--line); display: grid; place-items: center; }
+.tile .ic svg { width: 36px; height: 36px; }
+.tile .num { position: absolute; right: 16px; top: 14px; font-family: var(--display); font-weight: 900; font-size: 30px; opacity: 0.35; }
+.tile-title { font-family: var(--display); font-weight: 800; font-size: 1.05em; line-height: 1.2; }
+.tile-meta { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 8px; font-size: 0.8em; font-weight: 800; }
+.tile-meta > span:first-child { white-space: nowrap; }
+.tile-stars { display: flex; gap: 2px; }
+.tile-stars svg { width: 22px; height: 22px; }
+.note { font-size: 15px; color: var(--ink-2); background: var(--paper); border: 2px dashed var(--ink-2); border-radius: 16px; padding: 12px 16px; max-width: 70ch; }
+.note b { color: var(--ink); }
+
+/* ---------- lesson / quiz ---------- */
+.bar-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.bar-head h2 { font-size: 1em; font-weight: 800; flex: 1; min-width: 0; }
+.segs { display: flex; gap: 6px; width: 100%; }
+.segs i {
+  flex: 1; height: 18px; border: 2.5px solid var(--ink); border-radius: 999px; background: var(--paper);
+  display: grid; place-items: center;
+}
+.segs i.on { background: var(--sky); }
+.segs i.now { background: var(--sun); }
+.segs i.good { background: var(--good); }
+.segs i svg { width: 12px; height: 12px; }
+
+.card {
+  --tc: var(--sky);
+  background: var(--paper); border: var(--line); border-radius: 28px; box-shadow: 7px 7px 0 var(--ink);
+  padding: 30px; display: grid; gap: 18px; min-width: 0;
+}
+.card-top { display: flex; align-items: center; gap: 14px; }
+.card .ic { width: 72px; height: 72px; border-radius: 22px; background: var(--tc); border: var(--line); display: grid; place-items: center; transform: rotate(-4deg); flex: none; }
+.card .ic svg { width: 42px; height: 42px; }
+.tag { font-family: var(--display); font-weight: 800; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; background: var(--tc); border: 2.5px solid var(--ink); border-radius: 999px; padding: 3px 10px; }
+.card h3 { font-size: 1.55em; font-weight: 900; }
+.card p { max-width: 60ch; font-size: 1.08em; }
+
+.actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.btn {
+  display: inline-flex; align-items: center; gap: 8px; border: var(--line); border-radius: 16px; padding: 12px 20px;
+  background: var(--paper); font-weight: 900; box-shadow: 4px 4px 0 var(--ink);
+}
+.btn:hover:not([disabled]) { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--ink); }
+.btn:active:not([disabled]) { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--ink); }
+.btn.main { background: var(--violet); color: #FFFFFF; }
+.btn.sun { background: var(--sun); }
+.btn[disabled] { opacity: 0.45; cursor: default; box-shadow: 2px 2px 0 var(--ink); }
+
+.ask { display: grid; gap: 8px; border-top: 3px dashed var(--ink-2); padding-top: 18px; }
+.ask label { font-family: var(--display); font-weight: 800; font-size: 0.85em; }
+.ask-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.ask-row .field { flex: 1 1 220px; background: var(--paper); }
+
+.q { font-family: var(--display); font-weight: 800; font-size: 1.4em; line-height: 1.25; }
+.answers { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+.ans {
+  --ac: var(--pink);
+  display: flex; align-items: center; gap: 12px; text-align: left; padding: 18px; min-height: 84px; background: var(--ac);
+  border: var(--line); border-radius: 20px; box-shadow: var(--shadow); font-weight: 900; font-size: 1.1em;
+}
+.ans:nth-child(2) { --ac: var(--sky); }
+.ans:nth-child(3) { --ac: var(--sun); }
+.ans .sh { width: 40px; height: 40px; flex: none; border-radius: 12px; background: var(--paper); border: 2.5px solid var(--ink); display: grid; place-items: center; }
+.ans .sh svg { width: 22px; height: 22px; }
+.ans:hover:not([disabled]) { transform: translate(-2px, -2px); box-shadow: 7px 7px 0 var(--ink); }
+.ans:active:not([disabled]) { transform: translate(3px, 3px); box-shadow: 2px 2px 0 var(--ink); }
+.ans[disabled] { cursor: default; }
+.ans.right { background: var(--good); color: #FFFFFF; }
+.ans.wrong { background: var(--bad-tint); color: var(--ink-2); text-decoration: line-through; box-shadow: 2px 2px 0 var(--ink); }
+.ans.dim { opacity: 0.45; }
+
+/* ---------- finish ---------- */
+.big-stars { display: flex; gap: 10px; justify-content: center; }
+.big-stars svg { width: 84px; height: 84px; }
+.big-stars svg:nth-child(2) { transform: translateY(-14px); }
+.result { text-align: center; display: grid; gap: 16px; justify-items: center; }
+.result h1 { font-size: 2.2em; font-weight: 900; }
+.stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.stat { background: var(--paper); border: var(--line); border-radius: 18px; box-shadow: 4px 4px 0 var(--ink); padding: 10px 18px; display: grid; }
+.stat strong { font-family: var(--display); font-size: 1.4em; font-variant-numeric: tabular-nums; }
+.stat span { font-size: 0.78em; color: var(--ink-2); }
+.moods { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+.mood {
+  border: var(--line); border-radius: 18px; padding: 10px 4px 8px; display: grid; gap: 4px; justify-items: center;
+  font-size: 0.72em; font-weight: 900; box-shadow: 3px 3px 0 var(--ink); background: var(--paper);
+}
+.mood svg { width: 48px; height: 48px; }
+.mood[aria-pressed="true"] { background: var(--sun); transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+
+/* ---------- journal ---------- */
+.logbox { overflow-x: auto; border: var(--line); border-radius: 18px; background: var(--paper); max-height: 400px; box-shadow: var(--shadow); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 2px solid var(--bg); white-space: nowrap; }
+th { position: sticky; top: 0; background: var(--sun); font-weight: 900; border-bottom: var(--line); }
+td.t { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.confirm { background: var(--bad-tint); border: var(--line); border-radius: 18px; padding: 14px 18px; display: grid; gap: 10px; }
+.toast {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  background: var(--ink); color: #FFFFFF; padding: 10px 18px; border-radius: 14px; font-size: 15px; font-weight: 800; max-width: calc(100% - 32px);
+}
+.muted { color: var(--ink-2); }
+
+/* ---------- motion (off in calm mode and for reduced motion) ---------- */
+.confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 20; }
+.confetti i { position: absolute; top: -20px; width: 12px; height: 16px; border: 2px solid var(--ink); border-radius: 3px; animation: fall 1.4s ease-in forwards; }
+@keyframes fall { to { transform: translate(var(--dx), 105vh) rotate(var(--r)); } }
+@keyframes pop { 0% { transform: scale(0.9); } 60% { transform: scale(1.04); } 100% { transform: scale(1); } }
+@keyframes shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+@keyframes bob { 50% { transform: translateY(-5px); } }
+.pop { animation: pop .35s ease-out; }
+.shake { animation: shake .3s ease-in-out 2; }
+.guide .m { animation: bob 2.6s ease-in-out infinite; }
+.tile, .btn, .ans, .mood { transition: transform .12s, box-shadow .12s, background-color .15s; }
+:root.calm *, :root.calm *::before { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before { animation: none !important; transition: none !important; }
+}
+
+@media (max-width: 520px) {
+  .logo { font-size: 28px; }
+  .hero h1 { font-size: 1.55em; }
+  .card { padding: 22px 18px; border-radius: 22px; }
+  .q { font-size: 1.15em; }
+  .guide .m { width: 70px; }
+  .mood { font-size: 0.58em; }
+  .mood svg { width: 36px; height: 36px; }
+  .big-stars svg { width: 64px; height: 64px; }
+  .tog.plain { margin-left: 0; }
+}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="top-row">
+      <button class="logo" id="home-btn" type="button" aria-label="ГеоШаг, к темам"><span>Г</span><span>е</span><span>о</span><span>Ш</span><span>а</span><span>г</span></button>
+      <div class="pills">
+        <span class="pill stars" id="stars-pill" title="Звёзды за ответы с первой попытки"></span>
+        <span class="pill" title="Время журнала: по нему события сверяются с пульсом"><span class="mono" id="clock">--:--:--</span></span>
+      </div>
+    </div>
+    <div class="toggles">
+      <button class="tog" id="big-btn" type="button" aria-pressed="false">Крупный текст</button>
+      <button class="tog" id="voice-btn" type="button" aria-pressed="false">Читать вслух</button>
+      <button class="tog" id="ai-btn" type="button" aria-pressed="true">ИИ-помощник</button>
+      <button class="tog" id="calm-btn" type="button" aria-pressed="false">Спокойный режим</button>
+      <button class="tog plain" id="log-btn" type="button">Журнал учителя</button>
+    </div>
+  </header>
+  <main id="app"></main>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+const ICONS = {
+  globe: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="24" cy="24" r="18"/><ellipse cx="24" cy="24" rx="8" ry="18"/><path d="M6 24h36M9 15h30M9 33h30"/></svg>',
+  pin: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"><path d="M24 43s-13-12.5-13-23a13 13 0 0 1 26 0c0 10.5-13 23-13 23z"/><circle cx="24" cy="20" r="5"/></svg>',
+  compass: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"><circle cx="24" cy="24" r="19"/><path d="M24 9l5 15h-10z" fill="currentColor"/><path d="M24 39l5-15h-10z"/></svg>',
+  cloud: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="17" cy="16" r="6"/><path d="M17 4v3M5 16h3M8.5 7.5l2 2M25.5 7.5l-2 2"/><path d="M14 38h22a7 7 0 0 0 0-14 10 10 0 0 0-19-2 8 8 0 0 0-3 16z"/></svg>',
+  mountain: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"><path d="M3 40l14-24 8 13 6-9 14 20z"/><path d="M13 23l4-7 4 7"/></svg>'
+};
+
+const TOPICS = [
+  { id: 'continents', title: 'Материки и океаны', icon: 'globe',
+    cards: [
+      { h: 'Земля — это шар', t: 'Поверхность Земли — это суша и вода. Воды на Земле больше, чем суши: она занимает примерно 71% поверхности.', s: 'Земля круглая. На ней есть земля и вода. Воды больше.' },
+      { h: 'Шесть материков', t: 'Материк — очень большой участок суши. Их шесть: Евразия, Африка, Северная Америка, Южная Америка, Австралия и Антарктида.', s: 'Материк — большая земля. Материков 6.' },
+      { h: 'Самые-самые', t: 'Евразия — самый большой материк, на нём находится Казахстан. Антарктида — самый холодный материк, она покрыта льдом.', s: 'Мы живём на Евразии. Это самый большой материк. Антарктида — самая холодная.' },
+      { h: 'Океаны', t: 'Океан — огромная солёная вода между материками. Самый большой и глубокий — Тихий океан. Ещё есть Атлантический, Индийский, Северный Ледовитый и Южный.', s: 'Океан — очень много солёной воды. Самый большой — Тихий.' }
+    ],
+    quiz: [
+      { q: 'Сколько материков на Земле?', o: ['6', '4', '9'], h: 'Вспомни: Евразия, Африка, две Америки, Австралия, Антарктида.' },
+      { q: 'Какой материк самый большой?', o: ['Евразия', 'Австралия', 'Африка'], h: 'На нём живём мы.' },
+      { q: 'Какой океан самый большой?', o: ['Тихий', 'Индийский', 'Атлантический'], h: 'Его название похоже на слово «тишина».' },
+      { q: 'На каком материке находится Казахстан?', o: ['Евразия', 'Африка', 'Южная Америка'], h: 'Это самый большой материк.' },
+      { q: 'Какой материк самый холодный?', o: ['Антарктида', 'Африка', 'Австралия'], h: 'Он весь покрыт льдом.' }
+    ] },
+  { id: 'kazakhstan', title: 'Казахстан на карте', icon: 'pin',
+    cards: [
+      { h: 'Большая страна', t: 'Казахстан — девятая по площади страна мира. Он находится в центре Евразии.', s: 'Казахстан — очень большая страна.' },
+      { h: 'Столица и города', t: 'Столица Казахстана — Астана. Самый большой город по числу жителей — Алматы.', s: 'Главный город — Астана. Самый большой город — Алматы.' },
+      { h: 'Соседи', t: 'У Казахстана пять соседей: Россия, Китай, Кыргызстан, Узбекистан и Туркменистан.', s: 'Рядом с нами 5 стран. Например, Россия и Китай.' },
+      { h: 'Вода', t: 'На западе страны — Каспийское море. На юго-востоке — озеро Балхаш: в одной его части вода пресная, а в другой — солёная.', s: 'Слева на карте — Каспийское море. Есть озеро Балхаш: половина воды пресная, половина солёная.' }
+    ],
+    quiz: [
+      { q: 'Какой город — столица Казахстана?', o: ['Астана', 'Алматы', 'Шымкент'], h: 'Это не самый большой город, но главный.' },
+      { q: 'Какое море находится на западе Казахстана?', o: ['Каспийское', 'Чёрное', 'Белое'], h: 'Его название похоже на «Каспий».' },
+      { q: 'Какая страна — сосед Казахстана?', o: ['Китай', 'Франция', 'Египет'], h: 'Эта страна находится на востоке от нас.' },
+      { q: 'Какой город самый большой по числу жителей?', o: ['Алматы', 'Атырау', 'Шымкент'], h: 'Этот город стоит у гор на юго-востоке.' },
+      { q: 'В каком озере одна часть пресная, а другая солёная?', o: ['Балхаш', 'Байкал', 'Иссык-Куль'], h: 'Это озеро в Казахстане, на юго-востоке.' }
+    ] },
+  { id: 'compass', title: 'Стороны света', icon: 'compass',
+    cards: [
+      { h: 'Четыре стороны', t: 'Есть четыре главные стороны света: север, юг, запад и восток.', s: 'Стороны света: север, юг, запад, восток.' },
+      { h: 'Солнце подсказывает', t: 'Утром Солнце встаёт на востоке, а вечером садится на западе.', s: 'Утром Солнце — на востоке. Вечером — на западе.' },
+      { h: 'Компас', t: 'Компас — прибор со стрелкой. Стрелка всегда показывает на север.', s: 'Стрелка компаса смотрит на север.' },
+      { h: 'Карта', t: 'На карте север обычно сверху, юг — снизу, запад — слева, восток — справа.', s: 'На карте: верх — север, низ — юг.' }
+    ],
+    quiz: [
+      { q: 'Где встаёт Солнце?', o: ['На востоке', 'На западе', 'На севере'], h: 'Вспомни утро.' },
+      { q: 'Куда показывает стрелка компаса?', o: ['На север', 'На юг', 'На запад'], h: 'Туда, где холодно и снег.' },
+      { q: 'Какая сторона обычно сверху на карте?', o: ['Север', 'Юг', 'Восток'], h: 'Та же сторона, куда смотрит компас.' },
+      { q: 'Какая сторона напротив севера?', o: ['Юг', 'Запад', 'Восток'], h: 'На карте она снизу.' },
+      { q: 'Ты стоишь лицом на север. Что у тебя справа?', o: ['Восток', 'Запад', 'Юг'], h: 'Вспомни карту: справа — …' }
+    ] },
+  { id: 'weather', title: 'Погода и климат', icon: 'cloud',
+    cards: [
+      { h: 'Что такое погода', t: 'Погода — это то, какой воздух на улице сейчас: тепло или холодно, есть ли ветер, дождь или облака.', s: 'Погода — что сейчас на улице.' },
+      { h: 'Термометр', t: 'Температуру измеряют термометром в градусах Цельсия. Вода замерзает при 0 °C.', s: 'Термометр показывает, тепло или холодно.' },
+      { h: 'Осадки и ветер', t: 'Осадки — это вода, которая падает с неба: дождь, снег, град. Флюгер показывает, откуда дует ветер.', s: 'Дождь и снег — осадки. Флюгер показывает ветер.' },
+      { h: 'Климат', t: 'Климат — это погода, которая обычно бывает в одном месте много лет подряд.', s: 'Климат — какая погода бывает обычно.' }
+    ],
+    quiz: [
+      { q: 'Чем измеряют температуру?', o: ['Термометром', 'Компасом', 'Линейкой'], h: 'Его ставят под мышку, когда болеешь.' },
+      { q: 'Что из этого — осадки?', o: ['Снег', 'Ветер', 'Облако'], h: 'Оно падает с неба зимой.' },
+      { q: 'Что показывает флюгер?', o: ['Откуда дует ветер', 'Сколько градусов', 'Где север'], h: 'Он крутится на крыше от воздуха.' },
+      { q: 'При какой температуре замерзает вода?', o: ['0 °C', '10 °C', '100 °C'], h: 'Это ноль.' },
+      { q: 'Как называют погоду, которая обычно бывает много лет?', o: ['Климат', 'Прогноз', 'Осадки'], h: 'Это слово было на последней карточке.' }
+    ] },
+  { id: 'zones', title: 'Природа Казахстана', icon: 'mountain',
+    cards: [
+      { h: 'Степь', t: 'Степь — ровная земля, где много трав и мало деревьев. Степи занимают большую часть Казахстана. Там живёт сайгак.', s: 'Степь — много травы, мало деревьев.' },
+      { h: 'Пустыня', t: 'В пустыне очень мало воды, летом жарко. На юге Казахстана есть пустыня Кызылкум.', s: 'Пустыня — мало воды, много песка.' },
+      { h: 'Горы', t: 'На юго-востоке Казахстана — горы Тянь-Шань, на востоке — Алтай. Высоко в горах лежит снег даже летом.', s: 'Горы — Тянь-Шань и Алтай. Наверху снег.' }
+    ],
+    quiz: [
+      { q: 'Где много травы и мало деревьев?', o: ['В степи', 'В пустыне', 'В горах'], h: 'Её больше всего в Казахстане.' },
+      { q: 'Где очень мало воды?', o: ['В пустыне', 'В степи', 'В лесу'], h: 'Там много песка.' },
+      { q: 'Какие горы на юго-востоке Казахстана?', o: ['Тянь-Шань', 'Альпы', 'Анды'], h: 'Около Алматы.' },
+      { q: 'Какое животное живёт в степи?', o: ['Сайгак', 'Белый медведь', 'Кенгуру'], h: 'Это антилопа с большим носом.' },
+      { q: 'Как называется пустыня на юге Казахстана?', o: ['Кызылкум', 'Сахара', 'Гоби'], h: '«Кызыл» по-казахски — красный.' }
+    ] }
+];
+
+const TILE = { continents: 'var(--sky)', kazakhstan: 'var(--sun)', compass: 'var(--pink)', weather: 'var(--lilac)', zones: 'var(--mint)' };
+
+const UI = {
+  speaker: '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>',
+  spark: '<svg class="i" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.2 6.3L20.5 10l-6.3 2.2L12 18.5l-2.2-6.3L3.5 10l6.3-1.7z"/><path d="M19 15l.9 2.1 2.1.9-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg>',
+  bulb: '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>',
+  next: '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+  back: '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="var(--good)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>',
+  cross: '<svg viewBox="0 0 24 24" fill="none" stroke="var(--bad)" stroke-width="4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'
+};
+const SHAPES = [
+  '<svg viewBox="0 0 24 24"><path d="M12 3l9 17H3z" fill="var(--ink)"/></svg>',
+  '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="var(--ink)"/></svg>',
+  '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2" fill="var(--ink)"/></svg>'
+];
+const star = on => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17l-5.9 3.3 1.3-6.5-4.9-4.5 6.6-.8z" fill="${on ? 'var(--sun)' : 'var(--paper)'}" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/></svg>`;
+
+/* Глобусик: the guide character; mood changes the eyes and mouth */
+function mascot(mood = 'happy') {
+  const mouth = {
+    happy: '<path d="M37 63q13 12 26 0" fill="none"/>',
+    wow: '<ellipse cx="50" cy="66" rx="7" ry="8" fill="var(--ink)"/>',
+    think: '<path d="M42 66h14" fill="none"/>',
+    oops: '<path d="M37 68q6.5-7 13 0t13 0" fill="none"/>'
+  }[mood];
+  const dy = mood === 'think' ? -3 : 0, dx = mood === 'think' ? 2 : 0;
+  return `<svg class="mascot" viewBox="0 0 100 104" aria-hidden="true">
+    <ellipse cx="50" cy="99" rx="26" ry="4" fill="var(--ink)" opacity=".18"/>
+    <circle cx="50" cy="52" r="42" fill="var(--sky)" stroke="var(--ink)" stroke-width="4"/>
+    <path d="M14 42q6-16 22-15q8 6 1 13q-9 2-7 12q-8 3-16-10z" fill="var(--mint)" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M68 20q14 5 18 20q-9 4-13-3q-7-4-5-17z" fill="var(--mint)" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M58 82q9-7 17 0q-6 9-17 0z" fill="var(--mint)" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"/>
+    <circle cx="27" cy="62" r="5.5" fill="var(--pink)"/><circle cx="73" cy="62" r="5.5" fill="var(--pink)"/>
+    <ellipse cx="38" cy="47" rx="8" ry="9.5" fill="var(--paper)" stroke="var(--ink)" stroke-width="3"/>
+    <ellipse cx="62" cy="47" rx="8" ry="9.5" fill="var(--paper)" stroke="var(--ink)" stroke-width="3"/>
+    <circle cx="${39 + dx}" cy="${48 + dy}" r="4" fill="var(--ink)"/><circle cx="${63 + dx}" cy="${48 + dy}" r="4" fill="var(--ink)"/>
+    <g stroke="var(--ink)" stroke-width="4" stroke-linecap="round">${mouth}</g>
+  </svg>`;
+}
+
+function face(i) {
+  const fills = ['var(--lilac)', 'var(--sky)', 'var(--paper)', 'var(--mint)', 'var(--sun)'];
+  const curve = [-8, -4, 0, 5, 9][i];
+  return `<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="${fills[i]}" stroke="var(--ink)" stroke-width="3"/>
+    <circle cx="17.5" cy="20" r="2.6" fill="var(--ink)"/><circle cx="30.5" cy="20" r="2.6" fill="var(--ink)"/>
+    <path d="M15 31Q24 ${31 + curve} 33 31" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/></svg>`;
+}
+
+const $ = s => document.querySelector(s);
+const app = $('#app');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pad = n => String(n).padStart(2, '0');
+const hms = d => `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+const store = {
+  get(k, def) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch (e) { return def; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+
+let allLog = store.get('geoshag-log', []);
+/* events also go to the server, which matches them with the bracelet pulse; kept in an outbox while offline */
+const outbox = store.get('geoshag-outbox', []);
+async function flushOutbox() {
+  if (flushOutbox.busy) return;
+  flushOutbox.busy = true;
+  while (outbox.length) {
+    const item = outbox[0];
+    try {
+      const res = await fetch('/api/events', { method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ ...item, age: Date.now() - item.at }) });
+      if (!res.ok && res.status !== 400) break;
+    } catch (e) { break; }
+    outbox.shift(); store.set('geoshag-outbox', outbox);
+  }
+  flushOutbox.busy = false;
+}
+setInterval(flushOutbox, 5000);
+const best = store.get('geoshag-best', {});
+const st = { code: store.get('geoshag-code', ''), topic: null, card: 0, q: 0, opts: [], tries: 0, first: 0, hints: 0, mistakes: 0, started: 0, events: [], mood: null, good: [], done: [], hintShown: false };
+const prefs = store.get('geoshag-prefs', { big: false, voice: false, ai: true, calm: false });
+if (prefs.ai === undefined) prefs.ai = true;
+
+const starsFor = (first, total) => first === total ? 3 : first >= Math.ceil(total / 2) ? 2 : first > 0 ? 1 : 0;
+const bestFor = id => (best[st.code] || {})[id] || 0;
+
+function updateStars() {
+  const n = st.topic ? st.first : TOPICS.reduce((s, t) => s + bestFor(t.id), 0);
+  $('#stars-pill').innerHTML = `${star(true).replace('<svg', '<svg class="i"')} ${n}`;
+}
+
+/* ---------- guide bubble ---------- */
+function guide(text, who = 'Глобусик') {
+  return `<div class="guide"><div class="m" id="gm">${mascot()}</div>
+    <div class="bubble" id="gb" aria-live="polite"><span class="who" id="gwho">${who}</span><span class="txt" id="gtxt">${text}</span></div></div>`;
+}
+function say(text, mood = 'happy', who = 'Глобусик') {
+  const b = $('#gb'); if (!b) return;
+  $('#gtxt').textContent = text; $('#gwho').textContent = who; $('#gm').innerHTML = mascot(mood);
+  b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
+}
+
+/* AI helper: Claude via the viewer's account; falls back to the prewritten texts when unavailable */
+/* AI goes through our server (it holds the Claude API key); null when the server has no key */
+async function serverSample(prompt, opts = {}) {
+  let res, body;
+  try {
+    res = await fetch('/api/ai', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt }), signal: opts.signal });
+    body = await res.json();
+  } catch (e) { throw { code: e && e.name === 'AbortError' ? 'cancelled' : 'upstream_error' }; }
+  if (!res.ok || body.error) throw { code: body.error === 'rate_limited' ? 'rate_limited' : body.error === 'no_key' ? 'not_granted' : 'upstream_error' };
+  return { text: body.text };
+}
+const aiReady = fetch('/api/ai/status').then(r => r.json()).then(s => s.enabled ? serverSample : null).catch(() => null);
+const AI_DEAD = ['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed'];
+const NO_AI = 'ИИ сейчас недоступен. Спроси учителя.';
+const AI_RULES = 'Ты — Глобусик, добрый помощник учителя географии. Ты говоришь с ребёнком 9–12 лет с особыми образовательными потребностями. ' +
+  'Пиши по-русски очень простыми короткими предложениями, не длиннее 10 слов каждое, всего не больше 3 предложений. ' +
+  'Без сложных терминов, без списков, без markdown и без смайликов. Будь доброжелательным, никогда не ругай.\n\n';
+let aiCtl = null, aiDead = false;
+
+function stopAI() { if (aiCtl) aiCtl.abort(); aiCtl = null; }
+
+async function aiSay(prompt, o) {
+  say('Думаю…', 'think', o.who);
+  log(o.event, o.detail);
+  stopAI();
+  const ctl = aiCtl = new AbortController();
+  const sample = aiDead ? null : await aiReady;
+  if (ctl.signal.aborted) return null;
+  if (!sample) {
+    say(o.fallback || NO_AI, o.fallback ? (o.mood || 'happy') : 'oops', o.fallback ? 'Глобусик' : o.who);
+    log('ИИ недоступен', o.detail);
+    if (o.fallback && prefs.voice) speak(o.fallback);
+    return o.fallback || null;
+  }
+  const opts = { modelTier: 'quick', signal: ctl.signal, onText: ({ text }) => { const el = $('#gtxt'); if (el) el.textContent = text; } };
+  if (o.fresh) opts.cache = false;
+  try {
+    const { text } = await sample(prompt, opts);
+    if (ctl.signal.aborted) return null;
+    say(text, o.mood || 'happy', o.who);
+    log('ИИ ответил', o.detail);
+    if (prefs.voice) speak(text);
+    return text;
+  } catch (e) {
+    const code = (e && e.code) || 'upstream_error';
+    if (code === 'cancelled') return null;
+    if (AI_DEAD.includes(code)) aiDead = true;
+    say(o.fallback || (code === 'rate_limited' ? 'Я немного устал. Попробуй чуть позже.' : NO_AI), o.fallback ? 'happy' : 'oops');
+    log('ИИ ошибка', code);
+    return o.fallback || null;
+  }
+}
+
+function log(event, detail = '') {
+  const d = new Date();
+  const row = { date: ymd(d), time: hms(d), code: st.code || '—', topic: st.topic ? st.topic.title : '—', event, detail };
+  st.events.push(row);
+  allLog.push(row);
+  store.set('geoshag-log', allLog);
+  if (st.code) {
+    outbox.push({ at: d.getTime(), student: st.code, topic: st.topic ? st.topic.title : '', event, detail, mode: prefs.ai ? 'с ИИ' : 'без ИИ' });
+    store.set('geoshag-outbox', outbox);
+    flushOutbox();
+  }
+}
+
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, 2600);
+}
+
+function confetti() {
+  if (prefs.calm || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+  const colors = ['var(--sun)', 'var(--pink)', 'var(--sky)', 'var(--mint)', 'var(--lilac)', 'var(--coral)'];
+  const box = document.createElement('div'); box.className = 'confetti'; box.setAttribute('aria-hidden', 'true');
+  for (let i = 0; i < 26; i++) {
+    const p = document.createElement('i');
+    p.style.left = `${Math.random() * 100}%`;
+    p.style.background = colors[i % colors.length];
+    p.style.setProperty('--dx', `${(Math.random() - 0.5) * 160}px`);
+    p.style.setProperty('--r', `${Math.random() * 720 - 360}deg`);
+    p.style.animationDelay = `${Math.random() * 0.25}s`;
+    box.appendChild(p);
+  }
+  document.body.appendChild(box);
+  setTimeout(() => box.remove(), 1900);
+}
+
+function speak(text, manual) {
+  try {
+    const s = window.speechSynthesis;
+    if (!s) { if (manual) toast('Озвучка недоступна в этом браузере'); return; }
+    s.cancel();
+    const u = new SpeechSynthesisUtterance(text); u.lang = 'ru-RU'; u.rate = 0.9;
+    s.speak(u);
+  } catch (e) { if (manual) toast('Озвучка недоступна в этом браузере'); }
+}
+function stopSpeech() { try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {} }
+
+function applyPrefs() {
+  document.documentElement.classList.toggle('big', prefs.big);
+  document.documentElement.classList.toggle('calm', prefs.calm);
+  $('#big-btn').setAttribute('aria-pressed', prefs.big);
+  $('#voice-btn').setAttribute('aria-pressed', prefs.voice);
+  $('#ai-btn').setAttribute('aria-pressed', prefs.ai);
+  $('#calm-btn').setAttribute('aria-pressed', prefs.calm);
+}
+const savePrefs = () => { store.set('geoshag-prefs', prefs); applyPrefs(); };
+$('#big-btn').onclick = () => { prefs.big = !prefs.big; savePrefs(); };
+$('#calm-btn').onclick = () => {
+  prefs.calm = !prefs.calm; savePrefs();
+  toast(prefs.calm ? 'Спокойный режим: без анимаций и конфетти' : 'Анимации включены');
+  if (st.topic) log('спокойный режим', prefs.calm ? 'вкл' : 'выкл');
+};
+$('#voice-btn').onclick = () => {
+  prefs.voice = !prefs.voice; savePrefs();
+  if (!prefs.voice) stopSpeech(); else toast('Карточки и вопросы будут читаться вслух');
+};
+$('#ai-btn').onclick = () => {
+  prefs.ai = !prefs.ai; savePrefs(); stopAI();
+  toast(prefs.ai ? 'ИИ-помощник включён' : 'ИИ-помощник выключен: только готовые объяснения');
+  if (st.topic) log('режим', prefs.ai ? 'с ИИ' : 'без ИИ');
+};
+$('#home-btn').onclick = () => { stopSpeech(); stopAI(); home(); };
+$('#log-btn').onclick = () => { stopSpeech(); stopAI(); journal(); };
+
+function tick() { $('#clock').textContent = hms(new Date()); }
+tick(); setInterval(tick, 1000);
+
+function segs(n, cur, good, done) {
+  return `<div class="segs" aria-label="Шаг ${Math.min(cur + 1, n)} из ${n}">` + Array.from({ length: n }, (_, i) => {
+    const cls = good && good[i] ? 'good' : (done ? done[i] : i < cur) ? 'on' : i === cur ? 'now' : '';
+    return `<i class="${cls}">${good && good[i] ? star(true) : ''}</i>`;
+  }).join('') + '</div>';
+}
+
+function bar(t, what, progress) {
+  return `<div class="bar-head">
+    <button class="btn" type="button" id="to-home">${UI.back} Темы</button>
+    <h2>${t.title}</h2><span class="tag" style="--tc:${TILE[t.id]}">${what}</span>
+    ${progress}
+  </div>`;
+}
+function wireHome() { $('#to-home').onclick = () => { stopSpeech(); stopAI(); home(); }; }
+
+/* ---------- home ---------- */
+function home() {
+  st.topic = null; updateStars();
+  app.innerHTML = `
+    <section class="wrap">
+      <div class="hero">
+        <h1>Куда отправимся <em>сегодня?</em></h1>
+        ${guide('Привет! Я Глобусик. Выбери тему — сначала короткий урок, потом 5 вопросов. За каждый ответ с первой попытки — звезда!')}
+        <div class="codebox">
+          <label for="code">Код ученика</label>
+          <input class="field" id="code" autocomplete="off" placeholder="Р01" value="${esc(st.code)}">
+          <span class="err" id="code-err" hidden>Введите код, например Р01</span>
+        </div>
+      </div>
+      <div class="tiles">
+        ${TOPICS.map((t, i) => `
+          <button class="tile" type="button" data-id="${t.id}" style="--tc:${TILE[t.id]}">
+            <span class="num">${i + 1}</span>
+            <span class="ic">${ICONS[t.icon]}</span>
+            <span class="tile-title">${t.title}</span>
+            <span class="tile-meta"><span>${t.cards.length} карточки · ${t.quiz.length} вопросов</span>
+              <span class="tile-stars" aria-label="Лучший результат: ${bestFor(t.id)} из 3 звёзд">${[0, 1, 2].map(k => star(k < bestFor(t.id))).join('')}</span></span>
+          </button>`).join('')}
+      </div>
+      <p class="note"><b>Для учителя.</b> Часы вверху — время журнала: каждое действие ученика записывается с этим временем, по нему его можно сопоставить с пульсом со смарт-часов. «ИИ-помощник» и «Спокойный режим» тоже попадают в журнал. Журнал хранится только в этом браузере.</p>
+    </section>`;
+  $('#code').oninput = () => { st.code = $('#code').value.trim(); app.querySelectorAll('.tile').forEach(b => {
+    const n = bestFor(b.dataset.id); b.querySelector('.tile-stars').innerHTML = [0, 1, 2].map(k => star(k < n)).join('');
+  }); updateStars(); };
+  app.querySelectorAll('.tile').forEach(b => b.onclick = () => {
+    const code = $('#code').value.trim();
+    if (!code) { $('#code-err').hidden = false; $('#code').focus(); $('.codebox').classList.add('shake'); setTimeout(() => $('.codebox') && $('.codebox').classList.remove('shake'), 700); return; }
+    st.code = code; store.set('geoshag-code', code);
+    startTopic(TOPICS.find(t => t.id === b.dataset.id));
+  });
+}
+
+/* ---------- lesson ---------- */
+function startTopic(t) {
+  Object.assign(st, { topic: t, card: 0, q: 0, tries: 0, first: 0, hints: 0, mistakes: 0, started: Date.now(), events: [], mood: null, good: [], done: [] });
+  log('начало темы', `${prefs.ai ? 'с ИИ' : 'без ИИ'}${prefs.calm ? ', спокойный режим' : ''}`);
+  updateStars();
+  lesson();
+}
+
+function lesson() {
+  stopAI();
+  const t = st.topic, c = t.cards[st.card], last = st.card === t.cards.length - 1;
+  let extra = '', aiTries = 0;
+  log('карточка', `${st.card + 1}. ${c.h}`);
+  app.innerHTML = `
+    <section class="wrap">
+      ${bar(t, 'урок', segs(t.cards.length, st.card))}
+      <article class="card pop" style="--tc:${TILE[t.id]}">
+        <div class="card-top"><div class="ic">${ICONS[t.icon]}</div><span class="tag">карточка ${st.card + 1} из ${t.cards.length}</span></div>
+        <h3>${c.h}</h3>
+        <p>${c.t}</p>
+        <div class="actions">
+          <button class="btn" type="button" id="listen">${UI.speaker} Прослушать</button>
+          <button class="btn sun" type="button" id="simpler">${UI.spark} Объясни проще</button>
+        </div>
+        ${prefs.ai ? `
+        <form class="ask" id="ask-form">
+          <label for="ask-input">Не понял? Спроси Глобусика</label>
+          <div class="ask-row">
+            <input class="field" id="ask-input" maxlength="200" autocomplete="off" placeholder="Например: почему в пустыне мало воды?">
+            <button class="btn" type="submit">Спросить</button>
+          </div>
+        </form>` : ''}
+      </article>
+      ${guide(st.card === 0 ? 'Читай спокойно. Если трудно — нажми «Объясни проще».' : 'Отлично идёшь! Читаем дальше.')}
+      <div class="actions">
+        <button class="btn" type="button" id="back" ${st.card === 0 ? 'disabled' : ''}>${UI.back} Назад</button>
+        <button class="btn main" type="button" id="next">${last ? 'Начать игру' : 'Дальше'} ${UI.next}</button>
+      </div>
+    </section>`;
+  wireHome();
+  if (prefs.voice) speak(`${c.h}. ${c.t}`);
+  $('#listen').onclick = () => { log('озвучка', `карточка ${st.card + 1}`); speak(`${c.h}. ${c.t} ${extra}`, true); };
+  $('#simpler').onclick = async () => {
+    const n = `карточка ${st.card + 1}`;
+    if (!prefs.ai) {
+      log('объясни проще', n);
+      say(c.s, 'happy', 'Глобусик · проще'); extra = c.s;
+      $('#simpler').disabled = true;
+      if (prefs.voice) speak(c.s);
+      return;
+    }
+    const again = aiTries++ > 0;
+    $('#simpler').innerHTML = `${UI.spark} Объясни по-другому`;
+    const prompt = `Тема урока: «${t.title}». Текст карточки: «${c.h}. ${c.t}»\n\n` +
+      (again ? 'Объясни это по-другому, на примере из жизни ребёнка в Казахстане.' : 'Объясни этот текст ещё проще.');
+    const text = await aiSay(prompt, { fallback: c.s, event: again ? 'ИИ: объясни по-другому' : 'ИИ: объясни проще', detail: n, fresh: again, who: again ? 'Глобусик · по-другому' : 'Глобусик · проще' });
+    if (text) extra = text;
+  };
+  if (prefs.ai) $('#ask-form').onsubmit = e => {
+    e.preventDefault();
+    const q = $('#ask-input').value.trim();
+    if (!q) { $('#ask-input').focus(); return; }
+    $('#ask-input').value = '';
+    const material = t.cards.map(k => `${k.h}. ${k.t}`).join('\n');
+    const prompt = `Тема урока: «${t.title}». Материал урока:\n${material}\n\nРебёнок спрашивает: «${q}»\n\n` +
+      'Ответь на вопрос ребёнка. Если вопрос не про географию и не про урок, мягко верни ребёнка к теме урока. Не спрашивай и не повторяй личные данные.';
+    aiSay(prompt, { fallback: '', event: 'ИИ: вопрос ребёнка', detail: q.slice(0, 80), fresh: true, who: 'Глобусик отвечает' });
+    $('#gb').scrollIntoView({ block: 'nearest', behavior: prefs.calm ? 'auto' : 'smooth' });
+  };
+  $('#back').onclick = () => { st.card--; lesson(); };
+  $('#next').onclick = () => {
+    if (last) { log('начало проверки'); st.q = 0; question(); } else { st.card++; lesson(); }
+  };
+}
+
+/* ---------- quiz ---------- */
+function shuffle(a) { const r = a.slice(); for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; }
+
+function question() {
+  stopAI();
+  const t = st.topic, item = t.quiz[st.q];
+  st.tries = 0; st.hintShown = false; st.opts = shuffle(item.o);
+  log('вопрос', `${st.q + 1}. ${item.q}`);
+  app.innerHTML = `
+    <section class="wrap">
+      ${bar(t, `вопрос ${st.q + 1} из ${t.quiz.length}`, segs(t.quiz.length, st.q, st.good, st.done))}
+      <article class="card pop" style="--tc:${TILE[t.id]}">
+        <div class="q">${item.q}</div>
+        <div class="answers">
+          ${st.opts.map((o, i) => `<button class="ans" type="button" data-i="${i}"><span class="sh">${SHAPES[i]}</span>${o}</button>`).join('')}
+        </div>
+        <div class="actions">
+          <button class="btn" type="button" id="listen">${UI.speaker} Прослушать</button>
+          <button class="btn sun" type="button" id="hint-btn">${UI.bulb} Подсказка</button>
+        </div>
+      </article>
+      ${guide(st.q === 0 ? 'Выбери ответ. Не спеши — время не считается!' : 'Следующий вопрос. Ты справишься!')}
+      <div class="actions"><button class="btn main" type="button" id="next" hidden>${st.q === t.quiz.length - 1 ? 'Узнать результат' : 'Следующий вопрос'} ${UI.next}</button></div>
+    </section>`;
+  wireHome();
+  const read = () => speak(`${item.q} Варианты: ${st.opts.join(', ')}.`, true);
+  if (prefs.voice) speak(`${item.q} Варианты: ${st.opts.join(', ')}.`);
+  $('#listen').onclick = () => { log('озвучка', `вопрос ${st.q + 1}`); read(); };
+  $('#hint-btn').onclick = () => showHint(item);
+  app.querySelectorAll('.ans').forEach(b => b.onclick = () => answer(b, item));
+  $('#next').onclick = () => { stopSpeech(); if (st.q === t.quiz.length - 1) finish(); else { st.q++; question(); } };
+}
+
+function showHint(item) {
+  if (st.hintShown) return;
+  st.hintShown = true; st.hints++; log('подсказка', `вопрос ${st.q + 1}`);
+  $('#hint-btn').disabled = true;
+  say(item.h, 'think', 'Подсказка');
+  if (prefs.voice) speak(`Подсказка. ${item.h}`);
+}
+
+function settle() {
+  st.done[st.q] = true;
+  app.querySelectorAll('.ans').forEach(b => { b.disabled = true; if (!b.classList.contains('right') && !b.classList.contains('wrong')) b.classList.add('dim'); });
+  $('#hint-btn').disabled = true;
+  $('#next').hidden = false; $('#next').focus();
+}
+
+function answer(btn, item) {
+  const chosen = st.opts[+btn.dataset.i], right = chosen === item.o[0], n = `вопрос ${st.q + 1}`;
+  st.tries++;
+  if (right) {
+    stopAI();
+    log('верно', `${n}, попытка ${st.tries}`);
+    if (st.tries === 1) { st.first++; st.good[st.q] = true; updateStars(); confetti(); }
+    btn.classList.add('right', 'pop'); btn.querySelector('.sh').innerHTML = UI.check;
+    say(st.tries === 1 ? 'Верно! Держи звезду!' : 'Верно! Получилось!', 'wow');
+    if (prefs.voice) speak('Верно!');
+    settle();
+    return;
+  }
+  st.mistakes++;
+  log('ошибка', `${n}: «${chosen}»`);
+  btn.classList.add('wrong', 'shake'); btn.disabled = true; btn.querySelector('.sh').innerHTML = UI.cross;
+  if (st.tries >= 2) {
+    const rb = [...app.querySelectorAll('.ans')].find(b => st.opts[+b.dataset.i] === item.o[0]);
+    rb.classList.add('right'); rb.querySelector('.sh').innerHTML = UI.check;
+    log('показан ответ', n);
+    settle();
+    say(`Правильный ответ: ${item.o[0]}. Ничего страшного, запомним!`, 'happy');
+    if (prefs.ai) {
+      aiSay(`Вопрос теста: «${item.q}». Правильный ответ: «${item.o[0]}». Ребёнок ошибся два раза. Объясни, почему правильный ответ именно такой, и подбодри ребёнка.`,
+        { fallback: `Правильный ответ: ${item.o[0]}. Ничего страшного, запомним!`, event: 'ИИ: объяснение ответа', detail: n, who: 'Глобусик объясняет' });
+    } else if (prefs.voice) speak(`Правильный ответ: ${item.o[0]}`);
+    return;
+  }
+  if (prefs.ai) {
+    aiSay(`Вопрос теста: «${item.q}». Варианты: ${item.o.join(', ')}. Ребёнок выбрал «${chosen}», это неверно. ` +
+      `Правильный ответ «${item.o[0]}» — его НЕ называй. Мягко скажи, почему выбранный ответ не подходит, и дай маленькую подсказку.`,
+      { fallback: item.h, event: 'ИИ: разбор ошибки', detail: n, who: 'Глобусик подсказывает', mood: 'think' });
+  } else {
+    say('Пока не так. Попробуй ещё раз!', 'oops');
+    if (prefs.voice) speak('Пока не так. Попробуй ещё раз.');
+    setTimeout(() => { if ($('#hint-btn') && st.tries === 1) showHint(item); }, 900);
+  }
+}
+
+/* ---------- finish ---------- */
+const MOODS = ['очень плохо', 'плохо', 'нормально', 'хорошо', 'отлично'];
+
+function finish() {
+  stopAI();
+  const t = st.topic, secs = Math.round((Date.now() - st.started) / 1000), got = starsFor(st.first, t.quiz.length);
+  log('конец проверки', `с первой попытки ${st.first} из ${t.quiz.length}`);
+  const mine = best[st.code] || (best[st.code] = {});
+  const record = got > (mine[t.id] || 0);
+  if (record) { mine[t.id] = got; store.set('geoshag-best', best); }
+  const cheer = got === 3 ? 'Идеально! Все ответы с первой попытки!' : got === 2 ? 'Отличная работа! Ещё чуть-чуть — и будет три звезды.' : 'Ты прошёл весь урок! Попробуй ещё раз — звёзд станет больше.';
+  app.innerHTML = `
+    <section class="wrap">
+      <div class="result">
+        <div class="big-stars pop">${[0, 1, 2].map(k => star(k < got)).join('')}</div>
+        <h1>Тема пройдена!</h1>
+        <div class="stats">
+          <div class="stat"><strong>${st.first} / ${t.quiz.length}</strong><span>с первой попытки</span></div>
+          <div class="stat"><strong>${st.hints}</strong><span>подсказок</span></div>
+          <div class="stat"><strong>${Math.floor(secs / 60)}:${pad(secs % 60)}</strong><span>время</span></div>
+        </div>
+      </div>
+      ${guide(cheer + (record && got ? ' Это твой новый рекорд!' : ''))}
+      <article class="card" style="--tc:${TILE[t.id]}">
+        <h3 style="font-size:1.2em">Как тебе было на уроке?</h3>
+        <div class="moods">${MOODS.map((label, i) => `<button class="mood" type="button" data-i="${i}" aria-pressed="false">${face(i)}${label}</button>`).join('')}</div>
+      </article>
+      <div class="actions">
+        <button class="btn main" type="button" id="again">К темам ${UI.next}</button>
+        <button class="btn" type="button" id="retry">Пройти ещё раз</button>
+        <button class="btn" type="button" id="copy">Скопировать журнал урока</button>
+      </div>
+      <div style="display:grid;gap:10px">
+        <h3 style="font-size:0.95em">Журнал этого урока</h3>
+        ${logTable(st.events)}
+      </div>
+    </section>`;
+  if (got) confetti();
+  if (prefs.voice) speak(`Тема пройдена! ${cheer} Как тебе было на уроке?`);
+  app.querySelectorAll('.mood').forEach(b => b.onclick = () => {
+    app.querySelectorAll('.mood').forEach(x => x.setAttribute('aria-pressed', 'false'));
+    b.setAttribute('aria-pressed', 'true');
+    if (st.mood !== null) { const i = st.events.findIndex(e => e.event === 'самочувствие'); allLog.splice(allLog.lastIndexOf(st.events[i]), 1); st.events.splice(i, 1); }
+    st.mood = +b.dataset.i;
+    log('самочувствие', `${st.mood + 1} из 5 (${MOODS[st.mood]})`);
+    say('Спасибо, что рассказал!', 'happy');
+  });
+  $('#again').onclick = home;
+  $('#retry').onclick = () => startTopic(t);
+  $('#copy').onclick = () => copyRows(st.events);
+}
+
+/* ---------- journal ---------- */
+function logTable(rows) {
+  if (!rows.length) return '<p class="muted">Журнал пуст. Пройдите любую тему, и здесь появятся события.</p>';
+  return `<div class="logbox"><table>
+    <thead><tr><th>Дата</th><th>Время</th><th>Код</th><th>Тема</th><th>Событие</th><th>Детали</th></tr></thead>
+    <tbody>${rows.map(r => `<tr><td class="t">${r.date}</td><td class="t">${r.time}</td><td>${esc(r.code)}</td><td>${esc(r.topic)}</td><td>${esc(r.event)}</td><td>${esc(r.detail)}</td></tr>`).join('')}</tbody>
+  </table></div>`;
+}
+
+function copyRows(rows) {
+  const text = ['Дата\tВремя\tКод\tТема\tСобытие\tДетали']
+    .concat(rows.map(r => [r.date, r.time, r.code, r.topic, r.event, r.detail].join('\t'))).join('\n');
+  const done = () => toast('Скопировано. Вставьте в Google Таблицы или Excel');
+  const fallback = () => {
+    const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy') ? done() : toast('Не удалось скопировать: выделите таблицу вручную'); } catch (e) { toast('Не удалось скопировать: выделите таблицу вручную'); }
+    ta.remove();
+  };
+  try { navigator.clipboard.writeText(text).then(done, fallback); } catch (e) { fallback(); }
+}
+
+function journal() {
+  st.topic = null; updateStars();
+  app.innerHTML = `
+    <section class="wrap">
+      <div class="hero">
+        <h1>Журнал <em>учителя</em></h1>
+        <p class="muted">Все уроки, пройденные в этом браузере: ${allLog.length} записей. Время каждой записи совпадает с часами вверху — по нему события урока сопоставляются с пульсом со смарт-часов.</p>
+      </div>
+      <div class="actions">
+        <button class="btn main" type="button" id="copy-all" ${allLog.length ? '' : 'disabled'}>Скопировать для таблицы</button>
+        <button class="btn" type="button" id="clear" ${allLog.length ? '' : 'disabled'}>Очистить журнал</button>
+      </div>
+      <div id="confirm"></div>
+      ${logTable(allLog.slice().reverse())}
+    </section>`;
+  $('#copy-all').onclick = () => copyRows(allLog);
+  $('#clear').onclick = () => {
+    $('#confirm').innerHTML = `<div class="confirm"><b>Удалить все ${allLog.length} записей? Сначала скопируйте их, если они нужны.</b>
+      <div class="actions"><button class="btn" type="button" id="yes">Удалить</button><button class="btn" type="button" id="no">Отмена</button></div></div>`;
+    $('#yes').onclick = () => { allLog = []; store.set('geoshag-log', allLog); journal(); toast('Журнал очищен'); };
+    $('#no').onclick = () => { $('#confirm').innerHTML = ''; };
+  };
+}
+
+applyPrefs();
+home();
+</script>
+
+</body>
+</html>
