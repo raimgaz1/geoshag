@@ -3,3 +3,12 @@ firmware/geoshag_band/config.h
 .env
 *.stl
 СЕКРЕТЫ.txt
+video/.chrome/
+video/probe/
+video/review/
+video/render.log
+video/*.mp4
+video/*.wav
+case/.venv/
+case/parts/
+case/out/

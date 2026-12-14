@@ -13,7 +13,7 @@
 | `geoshag-server/` | Сервер (Node.js), игра `public/index.html`, панель учителя `public/teacher.html`, симулятор браслетов |
 | `firmware/geoshag_band/` | Прошивка браслета для Arduino IDE |
 | `firmware/sensor_test_uno/` | Проверка датчика на Arduino Uno |
-| `case/band_case.scad` | Корпус для 3D-печати (OpenSCAD → STL) |
+| `case/` | Корпус для 3D-печати: `band_case.py` (build123d → STL) и 3D-просмотр `make_viewer.py`, см. `case/README.md` |
 | `Браслет — детали и сборка.md` | Что заказать, схема, безопасность, проверка точности |
 
 ## Запуск на своём компьютере

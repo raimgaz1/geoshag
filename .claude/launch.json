@@ -4,8 +4,24 @@
     {
       "name": "geoshag",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["geoshag-server/server.js"],
+      "runtimeArgs": [
+        "geoshag-server/server.js"
+      ],
       "port": 3000
+    },
+    {
+      "name": "case-viewer",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8770",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "case/out"
+      ],
+      "port": 8770
     }
   ]
 }
