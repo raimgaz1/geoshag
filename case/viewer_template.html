@@ -60,9 +60,6 @@ button:focus-visible, input:focus-visible, label:focus-within { outline: 3px sol
 .slider input { width: 100%; accent-color: var(--violet); }
 .check { display: flex; align-items: center; gap: 10px; font-weight: 800; cursor: pointer; }
 .check input { width: 20px; height: 20px; accent-color: var(--violet); }
-.colors { display: flex; flex-wrap: wrap; gap: 8px; }
-.colors button { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--ink); box-shadow: 2px 2px 0 var(--ink); }
-.colors button[aria-pressed="true"] { outline: 3px solid var(--violet); outline-offset: 2px; }
 .dims { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .dims strong { font-family: var(--display); font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .dims span { color: var(--ink-2); }
@@ -86,16 +83,32 @@ body.shot .wrap { max-width: none; }
 body.shot .grid { display: block; }
 body.shot .stage { height: 100vh; border: 0; border-radius: 0; box-shadow: none; }
 @media (max-width: 960px) { .grid, .photos, .two { grid-template-columns: 1fr; } .stage { height: 60vh; } }
+/* phone: parts list as cards instead of a six-column table */
+@media (max-width: 640px) {
+  #bom thead { display: none; }
+  #bom tbody tr { display: grid; grid-template-columns: auto auto auto 1fr auto; grid-template-areas: "name name name name sum" "what what what what what" "per qty price . ."; column-gap: 10px; row-gap: 2px; padding: 11px 0; border-bottom: 1px solid var(--rule); }
+  #bom td { border: 0; padding: 0; }
+  #bom .name { grid-area: name; font-weight: 900; } #bom .sum { grid-area: sum; font-weight: 900; }
+  #bom .what { grid-area: what; color: var(--ink-2); font-weight: 600; }
+  #bom .per, #bom .qty, #bom .price { font-size: 13px; color: var(--ink-2); font-family: var(--body); }
+  #bom .per { grid-area: per; } #bom .qty { grid-area: qty; } #bom .price { grid-area: price; }
+  #bom .qty::before { content: "купить "; } #bom .price::before { content: "по "; } #bom .price::after { content: " ₸"; }
+  #bom tfoot tr { display: flex; justify-content: space-between; padding-top: 12px; }
+  #bom tfoot td { padding: 0; }
+  .hint { left: 14px; text-align: center; }
+}
+.hint .touch { display: none; }
+@media (pointer: coarse) { .hint .touch { display: inline; } .hint .mouse { display: none; } }
 </style>
 
 <div class="wrap">
   <header class="head">
     <h1>Браслет <span>ГеоШаг</span></h1>
-    <p>Самодельный браслет для научного проекта: измеряет пульс ребёнка на уроке и по Wi-Fi отправляет его учителю. Корпус печатается на 3D-принтере, ремешок — обычный силиконовый 20 мм.</p>
+    <p>Самодельный браслет для научного проекта: измеряет пульс ребёнка на уроке и по Wi-Fi отправляет его учителю. Корпус печатается на 3D-принтере, на руке держится на обычной чёрной резинке 20 мм — без пряжек и застёжек.</p>
   </header>
 
   <section class="photos" id="photos" hidden>
-    <figure class="card"><img id="ph-hero" alt="Браслет ГеоШаг в чёрном пластике на силиконовом ремешке"><figcaption>Так будет выглядеть готовый браслет: чёрный PETG, силиконовый ремешок 20 мм</figcaption></figure>
+    <figure class="card"><img id="ph-hero" alt="Браслет ГеоШаг в чёрном пластике на чёрной резинке"><figcaption>Так будет выглядеть готовый браслет: чёрный PETG, плоская резинка 20 мм</figcaption></figure>
     <div class="side">
       <figure class="card"><img id="ph-bottom" alt="Низ браслета: окно оптического датчика"><figcaption>Снизу — окно датчика, оно касается кожи</figcaption></figure>
       <figure class="card"><img id="ph-inside" alt="Детали внутри браслета по слоям"><figcaption>Внутри: датчик, аккумулятор, плата, антенна</figcaption></figure>
@@ -111,7 +124,7 @@ body.shot .stage { height: 100vh; border: 0; border-radius: 0; box-shadow: none;
         <button class="chip" data-view="side">Сбоку</button>
         <button class="chip" data-view="usb">USB-C</button>
       </div>
-      <span class="hint">Вращать — мышью или пальцем, приблизить — колесом или щипком</span>
+      <span class="hint"><span class="mouse">Вращать — мышью, приблизить — колесом</span><span class="touch">Крутите пальцем, приближайте щипком</span></span>
     </section>
     <aside class="sidebar">
       <section class="card panel">
@@ -126,15 +139,15 @@ body.shot .stage { height: 100vh; border: 0; border-radius: 0; box-shadow: none;
         <label class="check"><input id="glass" type="checkbox"> Прозрачный корпус</label>
       </section>
       <section class="card panel">
-        <h2>Цвет ремешка</h2>
-        <div class="colors" id="colors" role="group" aria-label="Цвет ремешка"></div>
+        <h2>Резинка</h2>
+        <p>Плоская чёрная резинка для шитья, 20 мм. Продевается в прорези на торцах, конец загибается за перемычку и пришивается. Длину подбирают по руке ребёнка: надевается без застёжек, не давит и не болтается.</p>
       </section>
     </aside>
   </div>
 
   <section class="card panel">
     <h2>Что купить</h2>
-    <p class="note">Цены примерные, по памяти — проверьте на AliExpress и Kaspi перед заказом. Курс ~457 ₸ за доллар. Берите на 12 браслетов: 10 детям и 2 запасных.</p>
+    <p class="note">Цены примерные, по памяти — проверьте на AliExpress и Kaspi перед заказом. Курс ~457 ₸ за доллар. Берите на 12 браслетов: 10 детям и 2 запасных. Пластик не считаем — он уже есть.</p>
     <div class="tbl"><table id="bom"></table></div>
   </section>
 
@@ -149,7 +162,8 @@ body.shot .stage { height: 100vh; border: 0; border-radius: 0; box-shadow: none;
         <li>Датчик — в карман на дне, оптикой в окно, на двусторонний скотч.</li>
         <li>Аккумулятор — сверху, обернуть каптоном. Плату — на аккумулятор, USB-C в торец.</li>
         <li>Антенну приклеить к крышке изнутри. Крышку — на направляющие и каплю клея.</li>
-        <li>Вставить шпильки ремешка в ушки.</li>
+        <li>Отрезать резинку по руке ребёнка + 3 см, концы оплавить зажигалкой.</li>
+        <li>Продеть концы в прорези, загнуть за перемычку на 1,5 см и прошить чёрной ниткой двумя строчками.</li>
       </ol>
     </section>
     <section class="card panel">
@@ -195,9 +209,8 @@ const BOM = [
   ['Плата с Wi-Fi', 'Seeed Studio XIAO ESP32C3 (антенна в комплекте)', '1 шт', 12, 2300],
   ['Датчик пульса', 'MAX30102 heart rate sensor module', '1 шт', 12, 700],
   ['Аккумулятор', 'LiPo 502030 3,7 В 300 мА·ч, с платой защиты', '1 шт', 12, 1150],
-  ['Ремешок', 'силиконовый 20 мм, quick release, размер S', '1 шт', 12, 700],
+  ['Резинка', 'плоская бельевая резинка 20 мм, чёрная (метраж)', '≈ 20 см', 3, 300],
   ['Выключатель', 'SS12D00G4, мини-движковый', '1 шт', 50, 10],
-  ['Пластик', 'PETG чёрный 1,75 мм, катушка 1 кг', '≈ 7 г', 1, 7000],
   ['Провод', 'силиконовый 30 AWG, красный и чёрный', '15 см', 1, 1400],
   ['Термоусадка', 'набор 1–3 мм', '—', 1, 900],
   ['Скотч', 'двусторонний вспененный 1 мм', '—', 1, 450],
@@ -208,12 +221,12 @@ const BOM = [
 const fmt = n => n.toLocaleString('ru-RU').replace(/,/g, ' ');
 const total = BOM.reduce((s, r) => s + r[3] * r[4], 0);
 document.getElementById('bom').innerHTML = `<thead><tr><th>Деталь</th><th>Что искать</th><th>На браслет</th><th class="n">Купить</th><th class="n">≈ за шт., ₸</th><th class="n">≈ всего, ₸</th></tr></thead>
-  <tbody>${BOM.map(([a, b, c, q, p]) => `<tr><td>${a}</td><td>${b}</td><td>${c}</td><td class="n">${q}</td><td class="n">${fmt(p)}</td><td class="n">${fmt(q * p)}</td></tr>`).join('')}</tbody>
+  <tbody>${BOM.map(([a, b, c, q, p]) => `<tr><td class="name">${a}</td><td class="what">${b}</td><td class="per">${c}</td><td class="n qty">${q}${a === 'Резинка' ? ' м' : ''}</td><td class="n price">${fmt(p)}</td><td class="n sum">${fmt(q * p)}</td></tr>`).join('')}</tbody>
   <tfoot><tr><td colspan="5">Итого на 12 браслетов</td><td class="n">≈ ${fmt(total)}</td></tr></tfoot>`;
 
 /* ---------- spec ---------- */
 document.getElementById('dims').textContent = `${M.size[0]} × ${M.size[1]} × ${M.size[2]}`;
-document.getElementById('dims-note').textContent = `${M.size_lugs} мм вместе с ушками. Датчик — в ${M.sensor_gap} мм от кожи, окно ${M.window.join('×')} мм. Пластика ≈ ${Math.round((M.volume_cm3.body + M.volume_cm3.lid) * 1.27)} г PETG.`;
+document.getElementById('dims-note').textContent = `${M.size_lugs} мм вместе с петлями для резинки. Датчик — в ${M.sensor_gap} мм от кожи, окно ${M.window.join('×')} мм. Пластика ≈ ${Math.round((M.volume_cm3.body + M.volume_cm3.lid) * 1.27)} г PETG.`;
 
 /* ---------- renderer ---------- */
 const stage = document.getElementById('stage');
@@ -267,10 +280,18 @@ const label = canvasTex(1024, 744, (g, w, h) => {
   for (let i = 0; i < 46; i++) g.fillRect(60 + i * 16, 590, i % 3 ? 6 : 10, 100);
 });
 
+// knitted elastic: ribs along the band (u = across, mm), fine cross threads (v = along)
+const weave = canvasTex(64, 64, (g, w, h) => {
+  for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) {
+    const v = 120 + 95 * Math.sin(x / w * Math.PI * 2) + 30 * Math.sin(y / h * Math.PI * 8);
+    g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x, y, 1, 1);
+  }
+}, true);
+
 const MAT = {
   plastic: () => new THREE.MeshPhysicalMaterial({ color: '#1A1A1D', roughness: 0.48, clearcoat: 0.18, clearcoatRoughness: 0.55, bumpMap: layers, bumpScale: 0.22 }),
-  rubber: () => new THREE.MeshPhysicalMaterial({ color: '#1C1C1F', roughness: 0.82, sheen: 0.6, sheenRoughness: 0.8, sheenColor: new THREE.Color('#5a5a64') }),
-  steel: () => new THREE.MeshStandardMaterial({ color: '#D3D6DB', metalness: 1, roughness: 0.22 }),
+  elastic: () => new THREE.MeshPhysicalMaterial({ color: '#18181B', roughness: 0.92, sheen: 1, sheenRoughness: 0.55, sheenColor: new THREE.Color('#5c5c66'), bumpMap: weave, bumpScale: 0.9 }),
+  thread: () => new THREE.MeshPhysicalMaterial({ color: '#2B2B30', roughness: 0.55, sheen: 0.8, sheenColor: new THREE.Color('#77777f') }),
   pcb_purple: () => new THREE.MeshPhysicalMaterial({ color: '#4A1F7A', roughness: 0.34, clearcoat: 0.6, clearcoatRoughness: 0.25 }),
   pcb_black: () => new THREE.MeshPhysicalMaterial({ color: '#121316', roughness: 0.3, clearcoat: 0.7, clearcoatRoughness: 0.2 }),
   gold: () => new THREE.MeshStandardMaterial({ color: '#D9A94E', metalness: 1, roughness: 0.26 }),
@@ -303,6 +324,12 @@ function boxUV(geo, scale = 1) {
   }
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
 }
+/* elastic: u across the band (one rib per 0.9 mm), v along it as arc length around the wrist */
+function bandUV(geo) {
+  const p = geo.attributes.position.array, uv = new Float32Array(p.length / 3 * 2);
+  for (let i = 0, j = 0; i < p.length; i += 3, j += 2) { uv[j] = p[i + 1] / 0.9; uv[j + 1] = Math.atan2(p[i + 2] + 17, p[i]) * 24 / 1.6; }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+}
 function planarUV(geo) {
   geo.computeBoundingBox(); const bb = geo.boundingBox, p = geo.attributes.position.array, uv = new Float32Array(p.length / 3 * 2);
   for (let i = 0, j = 0; i < p.length; i += 3, j += 2) { uv[j] = (p[i] - bb.min.x) / (bb.max.x - bb.min.x); uv[j + 1] = (p[i + 1] - bb.min.y) / (bb.max.y - bb.min.y); }
@@ -318,7 +345,7 @@ const PARTS = [
   { id: 'switch', name: 'Выключатель', sw: '#C9CDD3', explode: [12, 0, 18] },
   { id: 'battery', name: 'Аккумулятор', sw: '#B6BBC3', explode: [0, 0, 10] },
   { id: 'sensor', name: 'Датчик MAX30102', sw: '#4A1F7A', explode: [0, 0, -9] },
-  { id: 'strap', name: 'Ремешок', sw: '#1C1C1F', explode: [0, 0, -30] }
+  { id: 'elastic', name: 'Резинка', sw: '#18181B', explode: [0, 0, -30] }
 ];
 const world = new THREE.Group(); world.rotation.x = -Math.PI / 2; scene.add(world);   // CAD Z up → three Y up
 const clip = new THREE.Plane(new THREE.Vector3(0, 0, -1), 1000);
@@ -330,7 +357,7 @@ for (const p of PARTS) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(b64(data), 3));
     geo.computeVertexNormals();
-    if (mname === 'plastic') boxUV(geo, 1 / 0.2); else if (mname === 'label') planarUV(geo);
+    if (mname === 'plastic') boxUV(geo, 1 / 0.2); else if (mname === 'label') planarUV(geo); else if (mname === 'elastic') bandUV(geo);
     const mat = MAT[mname](); mat.userData.name = mname; mat.clippingPlanes = [clip]; mat.clipShadows = true; mat.side = THREE.DoubleSide;
     const mesh = new THREE.Mesh(geo, mat); mesh.castShadow = true; mesh.receiveShadow = true;
     g.add(mesh); mats.push(mat);
@@ -341,12 +368,6 @@ for (const p of PARTS) {
 /* ---------- controls ---------- */
 document.getElementById('parts').innerHTML = PARTS.map(p => `<label class="part"><input type="checkbox" data-part="${p.id}" checked><span class="sw" style="background:${p.sw}"></span>${p.name}</label>`).join('');
 document.querySelectorAll('[data-part]').forEach(c => c.onchange = () => { objs[c.dataset.part].g.visible = c.checked; fitGround(); });
-const STRAPS = [['Чёрный', '#1C1C1F'], ['Графит', '#4A4F57'], ['Небесный', '#5AA9E6'], ['Розовый', '#F08BB4'], ['Мятный', '#4FCF9A'], ['Сиреневый', '#9D86F0']];
-document.getElementById('colors').innerHTML = STRAPS.map(([n, c], i) => `<button type="button" data-color="${c}" aria-label="${n}" title="${n}" aria-pressed="${i === 0}" style="background:${c}"></button>`).join('');
-document.querySelectorAll('[data-color]').forEach(b => b.onclick = () => {
-  objs.strap.mats.forEach(m => { if (m.userData.name === 'rubber') m.color.set(b.dataset.color); });
-  document.querySelectorAll('[data-color]').forEach(x => x.setAttribute('aria-pressed', x === b));
-});
 const explode = document.getElementById('explode'), cut = document.getElementById('cut'), glass = document.getElementById('glass');
 function apply() {
   const k = explode.value / 100;
@@ -371,7 +392,8 @@ const VIEWS = {
   usb: { pos: [-62, 18, 26], target: [-12, 8, 0] }
 };
 function view(v) {
-  const V = VIEWS[v]; camera.position.set(...V.pos); controls.target.set(...V.target); controls.update();
+  const V = VIEWS[v], k = Math.max(1, 1.35 / camera.aspect);   // narrow (phone) stage: step back so the bracelet fits the width
+  camera.position.set(...V.pos.map((c, i) => V.target[i] + (c - V.target[i]) * k)); controls.target.set(...V.target); controls.update();
   document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === v));
 }
 document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => view(b.dataset.view));
@@ -383,7 +405,7 @@ resize(); view('hero'); apply();
 /* photo setups for the final renders (#shot-hero, #shot-bottom, #shot-inside) */
 if (SHOT === 'hero') { camera.position.set(80, 60, 112); controls.target.set(0, -12, 0); }
 if (SHOT === 'bottom') { camera.position.set(64, -66, 104); controls.target.set(0, -7, 0); const fill = new THREE.DirectionalLight(0xffffff, 1.5); fill.position.set(30, -120, 60); scene.add(fill); }
-if (SHOT === 'inside') { objs.strap.g.visible = false; explode.value = 85; apply(); camera.position.set(76, 86, 104); controls.target.set(0, 15, 0); }
+if (SHOT === 'inside') { objs.elastic.g.visible = false; explode.value = 85; apply(); camera.position.set(76, 86, 104); controls.target.set(0, 15, 0); }
 if (SHOT) controls.update();
 
 let frames = 0;
