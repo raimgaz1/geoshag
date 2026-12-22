@@ -18,7 +18,9 @@ const db = await openDb();
 const app = express();
 app.use('/api/teacher/lessons/generate', express.json({ limit: '15mb' })); // lesson plan files come as base64
 app.use(express.json({ limit: '200kb' }));
+app.use('/models', express.static(path.join(here, 'public/models'), { maxAge: '1h' }));
 app.use(express.static(path.join(here, 'public')));
+app.use('/vendor/three', express.static(path.join(here, 'node_modules/three'), { maxAge: '30d' })); // 3D works without outside CDNs
 
 /* ---------- live state ---------- */
 const live = new Map();           // device -> { ibis: [], t, bpm, contact, battery, seen }
@@ -105,6 +107,14 @@ app.post('/api/ai', async (req, res) => {
   res.status(out.error ? (out.error === 'no_key' ? 503 : 502) : 200).json(out);
 });
 
+/* ---------- the child's own pulse for the 3D heart: only while the teacher allows it, only the current number ---------- */
+let sharePulse = false;
+app.get('/api/pulse', async (req, res) => {
+  if (!sharePulse) return res.json({ off: true });
+  const student = clean(req.query.student, 24), a = student && (await activeAssignments()).find(x => x.student === student), s = a && live.get(a.device);
+  res.json({ bpm: s && s.contact && Date.now() - s.seen < 10000 ? s.bpm : null });
+});
+
 /* ---------- teacher ---------- */
 function teacher(req, res, next) {
   if ((req.get('x-teacher-key') || req.query.key) !== TEACHER_KEY) return res.status(401).json({ error: 'bad teacher key' });
@@ -123,8 +133,10 @@ app.get('/api/teacher/state', teacher, async (req, res) => {
   const assignments = await activeAssignments();
   const devices = [...live.entries()].map(([device, s]) => ({ device, bpm: s.bpm, t: s.t, contact: s.contact, battery: s.battery, seen: s.seen }));
   const { rows: events } = await db.query('SELECT t, student, topic, event, detail, mode FROM events ORDER BY t DESC LIMIT 100');
-  res.json({ now: Date.now(), assignments, devices, events, ai: aiEnabled() });
+  res.json({ now: Date.now(), assignments, devices, events, ai: aiEnabled(), sharePulse });
 });
+
+app.post('/api/teacher/share-pulse', teacher, (req, res) => { sharePulse = !!req.body.on; res.json({ ok: true, sharePulse }); });
 
 app.post('/api/teacher/assign', teacher, async (req, res) => {
   const device = clean(req.body.device, 16), student = clean(req.body.student, 24), now = Date.now();
@@ -221,7 +233,7 @@ app.get('/api/teacher/export.csv', teacher, async (req, res) => {
   const iso = t => t ? new Date(Number(t)).toISOString() : '';
   const lines = [[...cols, ...cols.filter(c => ['t', 'started_at', 'ended_at'].includes(c)).map(c => `${c}_iso`)].join(',')];
   for (const r of rows) lines.push([...cols.map(c => csvCell(r[c])), ...cols.filter(c => ['t', 'started_at', 'ended_at'].includes(c)).map(c => iso(r[c]))].join(','));
-  res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="geoshag-${what}.csv"` });
+  res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="bioshag-${what}.csv"` });
   res.send('﻿' + lines.join('\n'));
 });
 
@@ -232,6 +244,6 @@ app.post('/api/teacher/ai-summary', teacher, async (req, res) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`ГеоШаг: http://localhost:${PORT}  ·  панель учителя: http://localhost:${PORT}/teacher.html`);
+  console.log(`БиоШаг: http://localhost:${PORT}  ·  панель учителя: http://localhost:${PORT}/teacher.html`);
   console.log(`ИИ: ${aiEnabled() ? 'включён' : 'выключен (нет ANTHROPIC_API_KEY) — игра покажет готовые объяснения'}`);
 });

@@ -1,7 +1,16 @@
 import zlib from 'node:zlib';
 import { askJSON } from './ai.js';
 
-export const ICON_NAMES = ['globe', 'pin', 'compass', 'cloud', 'mountain', 'book'];
+// Части 3D-моделей: по ним карточка или вопрос показывает нужное место (см. public/bio/models.js)
+export const PARTS = {
+  tulip: ['petal', 'stamen', 'pistil', 'leaf', 'stem', 'bulb', 'roots', 'water', 'soil'],
+  lungs: ['trachea', 'bronchi', 'alveoli', 'lung', 'diaphragm'],
+  heart: ['muscle', 'ventricles', 'coronary', 'ra', 'rv', 'la', 'lv', 'valve', 'aorta', 'pulm', 'vein', 'pveins'],
+  eye: ['cornea', 'iris', 'pupil', 'sclera', 'lens', 'retina', 'nerve', 'muscles', 'light'],
+  cell: ['membrane', 'cytoplasm', 'nucleus', 'nucleolus', 'mito', 'er', 'ribosome', 'golgi', 'lysosome', 'wall', 'chloroplast', 'vacuole']
+};
+export const ICON_NAMES = [...Object.keys(PARTS), 'leaf', 'paw', 'bug', 'dna', 'book'];
+const LOOK = { type: 'string', enum: ['none', ...Object.values(PARTS).flat()], description: 'Какую часть 3D-модели показать. Только из модели, выбранной в icon; если подходящей нет — none' };
 
 const LESSON_SCHEMA = {
   type: 'object',
@@ -16,9 +25,10 @@ const LESSON_SCHEMA = {
         properties: {
           h: { type: 'string', description: 'Заголовок карточки, 2–5 слов' },
           t: { type: 'string', description: 'Объяснение: 1–3 коротких простых предложения' },
-          s: { type: 'string', description: 'То же совсем просто: 1–2 предложения до 10 слов' }
+          s: { type: 'string', description: 'То же совсем просто: 1–2 предложения до 10 слов' },
+          look: LOOK
         },
-        required: ['h', 't', 's'],
+        required: ['h', 't', 's', 'look'],
         additionalProperties: false
       }
     },
@@ -32,9 +42,10 @@ const LESSON_SCHEMA = {
           correct: { type: 'string', description: 'Правильный ответ, 1–4 слова' },
           wrong1: { type: 'string', description: 'Правдоподобный неверный ответ' },
           wrong2: { type: 'string', description: 'Ещё один правдоподобный неверный ответ' },
-          h: { type: 'string', description: 'Подсказка, которая не называет ответ' }
+          h: { type: 'string', description: 'Подсказка, которая не называет ответ' },
+          look: LOOK
         },
-        required: ['q', 'correct', 'wrong1', 'wrong2', 'h'],
+        required: ['q', 'correct', 'wrong1', 'wrong2', 'h', 'look'],
         additionalProperties: false
       }
     }
@@ -44,12 +55,13 @@ const LESSON_SCHEMA = {
 };
 
 const SYSTEM =
-  'Ты — методист инклюзивного класса. Ты превращаешь тему или план урока учителя в короткий урок для детей с особыми ' +
+  'Ты — методист инклюзивного класса, учитель биологии. Ты превращаешь тему или план урока учителя в короткий урок для детей с особыми ' +
   'образовательными потребностями (ЗПР, РАС, СДВГ, трудности чтения). Пиши по-русски. Простые слова, короткие предложения, ' +
   'одна мысль на карточку, конкретные примеры из жизни ребёнка в Казахстане. Все факты должны быть верными — если не уверен, ' +
   'не пиши этот факт. Вопросы проверяют только то, что есть в карточках; неверные варианты правдоподобны, но однозначно неверны; ' +
-  'варианты ответов не длиннее 4 слов. Иконка: globe — материки, мир; pin — карта, страна, город; compass — ориентирование; ' +
-  'cloud — погода, природа неба; mountain — рельеф, природа; book — всё остальное.';
+  'варианты ответов не длиннее 4 слов. Поле icon выбирает 3D-модель, если урок о ней: tulip — цветок и растение, lungs — лёгкие и дыхание, ' +
+  'heart — сердце и кровь, eye — глаз и зрение, cell — клетка животного и растения. Если ни одна модель не подходит: leaf — растения, природа, экология; ' +
+  'paw — животные; bug — насекомые и микробы; dna — наследственность; book — всё остальное, и тогда look везде none.';
 
 // Text of a .docx without dependencies: find word/document.xml in the zip and strip the tags.
 function docxText(buf) {
@@ -101,14 +113,16 @@ export async function generateLesson(prompt, file) {
 // The game's lesson shape: options with the correct one first (the game shuffles them)
 export function normalize(d) {
   const clip = (s, n) => String(s ?? '').trim().slice(0, n);
+  const icon = ICON_NAMES.includes(d.icon) ? d.icon : 'book', model = PARTS[icon] ? icon : null;
+  const look = v => model && PARTS[model].includes(v) ? { look: v } : {};
   return {
     title: clip(d.title, 80) || 'Новый урок',
-    icon: ICON_NAMES.includes(d.icon) ? d.icon : 'book',
-    cards: (d.cards || []).slice(0, 8).map(c => ({ h: clip(c.h, 80), t: clip(c.t, 600), s: clip(c.s, 300) })).filter(c => c.h && c.t),
+    icon, ...(model && { model }),
+    cards: (d.cards || []).slice(0, 8).map(c => ({ h: clip(c.h, 80), t: clip(c.t, 600), s: clip(c.s, 300), ...look(c.look) })).filter(c => c.h && c.t),
     quiz: (d.quiz || []).slice(0, 10).map(x => ({
       q: clip(x.q, 200),
       o: x.o ? x.o.slice(0, 3).map(o => clip(o, 60)) : [clip(x.correct, 60), clip(x.wrong1, 60), clip(x.wrong2, 60)],
-      h: clip(x.h, 200)
+      h: clip(x.h, 200), ...look(x.look)
     })).filter(x => x.q && x.o.every(Boolean))
   };
 }

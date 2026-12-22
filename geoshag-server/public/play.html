@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>ГеоШаг · игра</title>
+<title>БиоШаг · игра</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;800;900&family=Nunito:wght@600;700;800;900&family=PT+Mono&display=swap">
 <link rel="stylesheet" href="/kit.css">
@@ -14,7 +14,7 @@
 .top .sp { flex: 1; }
 .join { display: grid; gap: 14px; }
 .join label { font-family: var(--display); font-weight: 800; font-size: 0.85em; }
-#pin { font-family: var(--display); font-size: 40px; letter-spacing: 0.25em; text-align: center; width: 100%; }
+#pin { font-family: var(--display); font-size: min(40px, 8.6vw); letter-spacing: 0.14em; padding-inline: 8px; text-align: center; width: 100%; }
 #code { font-family: var(--mono); font-size: 24px; text-align: center; width: 100%; }
 .q { font-family: var(--display); font-weight: 800; font-size: 1.35em; line-height: 1.25; }
 .answers { display: grid; gap: 14px; }
@@ -36,7 +36,7 @@
 <script>
 const P = { pin: '', code: store.get('geoshag-code', ''), v: null, stop: null, offset: 0, lastQ: -1 };
 const app = $('#app');
-const header = () => `<header class="top"><a class="logo" href="/" aria-label="ГеоШаг">${LOGO}</a><span class="sp"></span>${P.v ? `<span class="pill sun">${star(true).replace('<svg', '<svg class="i"')} ${P.v.stars}</span>` : ''}</header>`;
+const header = () => `<header class="top"><a class="logo" href="/" aria-label="БиоШаг">${LOGO}</a><span class="sp"></span>${P.v ? `<span class="pill sun">${star(true).replace('<svg', '<svg class="i"')} ${P.v.stars}</span>` : ''}</header>`;
 
 function joinScreen(err) {
   const pinFromUrl = new URLSearchParams(location.search).get('pin') || '';
@@ -65,7 +65,7 @@ function joinScreen(err) {
 }
 
 function render() {
-  const v = P.v;
+  const v = P.v; document.body.style.setProperty('--bg', { tulip: '#74E3B5', lungs: '#7CC4FF', heart: '#FFD23F', eye: '#FF9DC2', cell: '#BBA8FF' }[v.icon] || '#DCEEFF');
   if (v.state === 'lobby') return wait('Ты в игре! Смотри на большой экран. Скоро начнём.', 'happy');
   if (v.state === 'question') return v.answered === null ? question() : wait('Ответ принят! Ждём остальных.', 'think', true);
   if (v.state === 'reveal') return result();
@@ -76,7 +76,7 @@ function wait(text, mood, showChoice) {
   const v = P.v;
   app.innerHTML = `${header()}
     ${showChoice ? `<div class="answers">${v.question.o.map((o, i) => `<div class="ans ${i === v.answered ? 'chosen' : 'dim'}"><span class="sh">${SHAPES[i]}</span>${esc(o)}</div>`).join('')}</div>` : `<p class="muted center" style="display:grid">${esc(v.title)} · код ${esc(P.code)}</p>`}
-    ${guide(text, mood)}`;
+    ${v.state === 'lobby' && ICONS[v.icon] ? `<div class="pop" style="justify-self:center">${ICONS[v.icon].replace('width="96" height="96"', 'style="width:min(300px,70vw);height:auto"')}</div>` : ''}${guide(text, mood)}`;
 }
 
 function question() {

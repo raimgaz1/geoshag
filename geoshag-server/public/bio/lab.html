@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><title>lab</title><style>body{margin:0;height:100vh}canvas{position:fixed;inset:0;width:100%;height:100%}#f{position:fixed;inset:0;touch-action:none}</style>
+<canvas id="c"></canvas><div id="f"></div>
+<script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.min.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
+<script type="module">
+import { createStage } from './stage.js';
+const q = new URLSearchParams(location.search), id = q.get('m') || 'heart';
+const s = window.stage = await createStage(document.getElementById('c')); s.frame(document.getElementById('f')); s.attach(document.getElementById('f'));
+await s.show(id, { instant: true }); document.body.style.background = s.defs[id].bg;
+if (q.get('part')) s.focus(q.get('part'), true); if (q.get('open')) { s.open(+q.get('open')); s.state.open = +q.get('open'); }
+if (q.get('yaw')) s.state.spinYaw = +q.get('yaw'); if (q.get('pitch')) s.state.spinPitch = +q.get('pitch'); s.pick = p => console.log('pick', p);
+for (const k of ['light','grow','breath','plant','bpm']) if (q.get(k)) s.set(k, +q.get(k));
+let n = 0; s.onFrame = () => { if (++n === 20) window.__ready = true; };
+</script>

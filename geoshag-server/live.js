@@ -25,7 +25,7 @@ export function registerLive(app, teacher, addEvent) {
   const players = r => [...r.players.values()];
 
   function hostView(r) {
-    const v = { pin: r.pin, state: r.state, q: r.q, total: r.lesson.quiz.length, title: r.lesson.title, icon: r.lesson.icon,
+    const v = { pin: r.pin, state: r.state, q: r.q, total: r.lesson.quiz.length, title: r.lesson.title, icon: r.lesson.icon, model: r.lesson.model,
       timer: r.timer, ranking: r.ranking, now: Date.now(), qStart: r.qStart,
       players: players(r).map(p => ({ code: p.code, score: p.score, stars: p.stars, answered: !!p.answers[r.q] })),
       classStars: players(r).reduce((s, p) => s + p.stars, 0) };
@@ -33,7 +33,7 @@ export function registerLive(app, teacher, addEvent) {
       v.question = { q: item(r).q, o: options(r), h: item(r).h };
       v.answered = players(r).filter(p => p.answers[r.q]).length;
       if (r.state !== 'question') {
-        v.correct = correctShown(r);
+        v.correct = correctShown(r); v.look = item(r).look;
         v.dist = v.question.o.map((_, i) => players(r).filter(p => p.answers[r.q] && p.answers[r.q].shown === i).length);
       }
     }
@@ -42,7 +42,7 @@ export function registerLive(app, teacher, addEvent) {
 
   function playerView(r, code) {
     const p = r.players.get(code);
-    const v = { state: r.state, q: r.q, total: r.lesson.quiz.length, title: r.lesson.title, timer: r.timer, now: Date.now(), qStart: r.qStart,
+    const v = { state: r.state, q: r.q, total: r.lesson.quiz.length, title: r.lesson.title, icon: r.lesson.icon, timer: r.timer, now: Date.now(), qStart: r.qStart,
       score: p ? p.score : 0, stars: p ? p.stars : 0, ranking: r.ranking, classStars: players(r).reduce((s, x) => s + x.stars, 0) };
     if (r.q >= 0 && r.q < v.total) {
       v.question = { q: item(r).q, o: options(r) };
@@ -135,7 +135,9 @@ export function registerLive(app, teacher, addEvent) {
     p.score += gained; if (correct) p.stars++;
     await log(r, p.code, correct ? 'верно' : 'ошибка', `вопрос ${r.q + 1}: «${options(r)[shown]}»`);
     push(r);
-    if (players(r).every(x => x.answers[r.q])) setTimeout(() => reveal(r), 1200);
+    // the delayed reveal belongs to this question only: the teacher may already have moved on
+    const q = r.q;
+    if (players(r).every(x => x.answers[q])) setTimeout(() => { if (r.q === q) reveal(r); }, 1200);
     res.json({ ok: true });
   });
 
