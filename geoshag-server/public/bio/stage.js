@@ -154,7 +154,9 @@ export async function createStage(canvas) {
   function frame(now) {
     requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
-    if (document.hidden || S.paused || !S.model) return;
+    if (document.hidden || S.paused) return;
+    if (S.over) return S.over(dt);   // экран занят полётом внутри сердца, см. ride.js
+    if (!S.model) return;
     S.t += dt;
     const m = S.model, W = innerWidth, H = innerHeight, r = rectNow();
     // подъезд камеры
@@ -188,7 +190,7 @@ export async function createStage(canvas) {
   function gaze(r) { return S.pointer.on ? { x: clamp((S.pointer.x - (r.x + r.w / 2)) / (r.w / 2), -1, 1), y: clamp((S.pointer.y - (r.y + r.h / 2)) / (r.h / 2), -1, 1) } : null; }
 
   const api = {
-    state: S, attach, load,
+    state: S, attach, load, renderer, studio: bg => studio(renderer, bg),
     defs: MODELS,
     frame(el, pin = false) { S.frameEl = el; S.pin = pin; },
     async show(id, { instant = false, dir } = {}) {

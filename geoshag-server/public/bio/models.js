@@ -8,7 +8,7 @@ const path = pts => new THREE.CatmullRomCurve3(pts.map(p => V(...p)));
 
 /* ---------- сердце ---------- */
 // Один удар: толчок желудочков и расслабление. phase 0…1 → сила сжатия 0…1
-const squeeze = p => { const g = (c, w) => exp(-(((p - c) / w) ** 2)); return clamp(g(0.24, 0.085) + 0.32 * g(0.42, 0.09)); };
+export const squeeze = p => { const g = (c, w) => exp(-(((p - c) / w) ** 2)); return clamp(g(0.24, 0.085) + 0.32 * g(0.42, 0.09)); };
 
 const heart = {
   name: 'Сердце', bg: '#FFD23F', radius: 1.62, floor: 1.0, view: { yaw: -0.12, pitch: 0.06, at: [0, 0.22, 0] },

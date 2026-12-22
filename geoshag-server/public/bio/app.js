@@ -4,7 +4,7 @@ const root = document.documentElement, body = document.body, app = $('#app'), wa
 const hms = d => `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`, ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const ic = d => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const UI = { next: ic('<path d="M5 12h14M13 6l6 6-6 6"/>'), back: ic('<path d="M19 12H5M11 6l-6 6 6 6"/>'), close: ic('<path d="M6 6l12 12M18 6L6 18"/>'), say: ic('<path d="M4 10v4h4l5 4V6L8 10z"/><path d="M17 9a4 4 0 0 1 0 6"/>'),
-  bulb: ic('<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.900c.6.5 1 1.2 1 2.100h5c0-.9.4-1.6 1-2.100A6 6 0 0 0 12 3z"/>'), eye: ic('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/>'), easy: ic('<path d="M4 7h16M4 12h11M4 17h7"/>'), heart: ic('<path d="M12 20S4 15 4 9.500A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.500C20 15 12 20 12 20z"/>'),
+  bulb: ic('<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.900c.6.5 1 1.2 1 2.100h5c0-.9.4-1.6 1-2.100A6 6 0 0 0 12 3z"/>'), eye: ic('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/>'), easy: ic('<path d="M4 7h16M4 12h11M4 17h7"/>'), fly: ic('<path d="M4 13l16-8-5 15-3.500-6z"/>'.replace('.500', '.5')), heart: ic('<path d="M12 20S4 15 4 9.500A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.500C20 15 12 20 12 20z"/>'),
   ok: '<svg viewBox="0 0 24 24" fill="none" stroke="var(--good)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>', no: '<svg viewBox="0 0 24 24" fill="none" stroke="var(--bad)" stroke-width="4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>' };
 const PLAIN = ['#BBA8FF', '#7CC4FF', '#74E3B5', '#FF9DC2', '#FFD23F'];
 
@@ -73,10 +73,10 @@ function drawTag() {
   const right = p.x + gap + w <= innerWidth - 10, x = Math.max(10, Math.min(innerWidth - w - 10, right ? p.x + gap : p.x - gap - w)), near = Math.max(x + 14, Math.min(x + w - 14, p.x)), dx = right ? gap : near - p.x, dy = (p.y < f.top + 90 ? 58 : -66) * k;
   t.style.transform = `translate(${p.x}px,${p.y}px)`; t.style.setProperty('--tx', `${x - p.x}px`); t.style.setProperty('--ty', `${dy}px`); t.style.setProperty('--shift', '0'); t.style.setProperty('--len', `${Math.hypot(dx, dy)}px`); t.style.setProperty('--ang', `${Math.atan2(dy, dx)}rad`);
 }
-function show(v, html) { view = v; body.dataset.view = v; delete body.dataset.breath; app.innerHTML = html; if (S3) { S3.home = v === 'home'; S3.pick = null; } if (v !== 'home') $('#words').replaceChildren(); $('#stars').hidden = v !== 'quiz' && v !== 'lesson'; const n = st.topic ? st.first : 0; $('#stars').innerHTML = `${star(true).replace('<svg', '<svg class="i"')} ${n}`; clearInterval(pulseTimer); }
+function show(v, html) { if (v !== 'ride') land(); view = v; body.dataset.view = v; delete body.dataset.breath; app.innerHTML = html; if (S3) { S3.home = v === 'home'; S3.pick = null; } if (v !== 'home') $('#words').replaceChildren(); $('#stars').hidden = v !== 'quiz' && v !== 'lesson'; const n = st.topic ? st.first : 0; $('#stars').innerHTML = `${star(true).replace('<svg', '<svg class="i"')} ${n}`; clearInterval(pulseTimer); }
 
 /* ---------- живое управление моделью ---------- */
-let pulseTimer = 0;
+let pulseTimer = 0, myPulse = 0;   // myPulse — последний пульс ребёнка: измерил сам или пришёл с браслета
 const slider = (id, label, lo, hi, step, val, out = '') => `<div class="ctl"><div class="lab"><label for="${id}">${label}</label><output id="${id}-o">${out}</output></div><input type="range" id="${id}" min="${lo}" max="${hi}" step="${step}" value="${val}"></div>`;
 const fill = r => r.style.setProperty('--v', `${(r.value - r.min) / (r.max - r.min) * 100}%`);
 function control(t) {
@@ -106,9 +106,12 @@ async function breathe(btn) {
   S3.set('breath', null); if (st.topic) log('дыхание', 'конец'); if (btn.isConnected) { delete body.dataset.breath; $('#words').replaceChildren(); btn.setAttribute('aria-pressed', 'false'); btn.textContent = 'Подышать вместе'; }
 }
 // пульс с браслета приходит, только если учитель разрешил его показывать
-async function bracelet() {
-  if (!st.code) return; const ask = async () => { try { const r = await (await fetch(`/api/pulse?student=${encodeURIComponent(st.code)}`)).json(), o = $('#c-bpm'); if (!o) return clearInterval(pulseTimer); if (r.bpm) { o.value = r.bpm; o.oninput(); $('label[for=c-bpm]').textContent = 'Твоё сердце сейчас'; } else if (r.off) clearInterval(pulseTimer); } catch (e) {} };
-  clearInterval(pulseTimer); pulseTimer = setInterval(ask, 3000); ask();
+function followPulse(give) {
+  clearInterval(pulseTimer); if (!st.code) return; const me = pulseTimer = setInterval(ask, 3000); ask();
+  async function ask() { try { const r = await (await fetch(`/api/pulse?student=${encodeURIComponent(st.code)}`)).json(); if (me !== pulseTimer) return; if (r.bpm) give(myPulse = r.bpm); else if (r.off) clearInterval(me); } catch (e) {} }
+}
+function bracelet() {
+  followPulse(v => { const o = $('#c-bpm'); if (!o) return; o.value = v; o.oninput(); $('label[for=c-bpm]').textContent = 'Твоё сердце сейчас'; });
 }
 function measure() {
   const hits = []; let val = 0; const d = $('#dlg');
@@ -116,7 +119,7 @@ function measure() {
   d.showModal(); $('.tap').onclick = () => {
     const t = performance.now(); if (hits.length && t - hits.at(-1) > 2500) hits.length = 0; hits.push(t); if (hits.length > 12) hits.shift(); lub();
     if (hits.length < 5) { $('.bpm').textContent = `ещё ${5 - hits.length}`; return; } const gaps = hits.slice(1).map((v, i) => v - hits[i]).sort((a, b) => a - b); val = Math.round(60000 / gaps[gaps.length >> 1]); $('.bpm').textContent = val; $('#done').disabled = val < 40 || val > 200; };
-  $('#x').onclick = () => d.close(); $('#done').onclick = () => { d.close(); const r = $('#c-bpm'); if (r) { clearInterval(pulseTimer); r.value = val; r.oninput(); $('label[for=c-bpm]').textContent = 'Твоё сердце'; } if (st.topic) log('пульс измерил сам', `${val}`); toast(`Модель бьётся как твоё сердце: ${val} ударов в минуту`); };
+  $('#x').onclick = () => d.close(); $('#done').onclick = () => { d.close(); myPulse = val; const r = $('#c-bpm'); if (r) { clearInterval(pulseTimer); r.value = val; r.oninput(); $('label[for=c-bpm]').textContent = 'Твоё сердце'; } if (st.topic) log('пульс измерил сам', `${val}`); toast(`Модель бьётся как твоё сердце: ${val} ударов в минуту`); };
 }
 
 /* ---------- главная ---------- */
@@ -133,8 +136,8 @@ function home(t = now && now.model ? now : TOPICS.find(x => x.id === 'heart') ||
 function pickTopic(t) {
   const up = now && TOPICS.indexOf(now) > TOPICS.indexOf(t); dive(t, up).then(() => { if (view === 'home' && now === t && S3) { const o = S3.defs[t.model].homeOpen; if (o) wait(prefs.calm ? 0 : 900).then(() => view === 'home' && now === t && S3.open(o)); } }); look(null, 0); history.replaceState(null, '', `#${t.id}`);
   app.querySelectorAll('.stop').forEach(b => b.setAttribute('aria-current', b.dataset.id === t.id));
-  $('#info').innerHTML = `<h1>${t.title}${threeStars(t)}</h1><p>${t.hook}</p><div class="btns"><button class="btn main" type="button" id="go">Начать урок ${UI.next}</button><button class="btn" type="button" id="see">${UI.eye} Рассмотреть</button></div>`;
-  $('#go').onclick = () => begin(t); $('#see').onclick = () => explore(t); if (S3) S3.pick = p => p && explore(t, p);
+  $('#info').innerHTML = `<h1>${t.title}${threeStars(t)}</h1><p>${t.hook}</p><div class="btns${S3 && t.ride ? ' three' : ''}"><button class="btn main" type="button" id="go">Начать урок ${UI.next}</button><button class="btn" type="button" id="see">${UI.eye} Рассмотреть</button>${flyBtn(t, 'Полёт внутри')}</div>`;
+  wireFly(t, () => home(t)); $('#go').onclick = () => begin(t); $('#see').onclick = () => explore(t); if (S3) S3.pick = p => p && explore(t, p);
   const i = TOPICS.indexOf(t); if (S3) wait(1600).then(() => [TOPICS[i + 1], TOPICS[i - 1]].forEach(x => x && S3.load(x.model).catch(() => {})));
 }
 function customList() { const d = $('#dlg'); d.innerHTML = `<h2>Уроки учителя</h2><div class="list">${CUSTOM.map((t, i) => `<button type="button" data-i="${i}">${ICONS[t.icon] || ICONS.book}<span>${esc(t.title)}</span></button>`).join('')}</div><button class="btn" type="button" id="x">Закрыть</button>`; d.showModal(); $('#x').onclick = () => d.close(); d.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { d.close(); begin(CUSTOM[+b.dataset.i]); }); }
@@ -152,15 +155,49 @@ function explore(t, first) {
   show('explore', `<div class="side"><section class="card"><div class="row"><h2>${esc(t.title)}</h2><span class="sp"></span><button class="btn small" type="button" id="home">${UI.back} Темы</button></div>
       <p class="txt-big" id="about">Крути модель и нажимай на части.</p>
       ${t.model === 'tulip' ? '' : `<div class="ctl"><div class="lab"><label for="cut">Заглянуть внутрь</label></div><input type="range" id="cut" min="0" max="1" step="0.01" value="0"></div>`}
-      ${control(t)}<div class="chips">${ids.map(k => `<button type="button" data-p="${k}" aria-pressed="false">${P[k].name}</button>`).join('')}</div></section>
+      ${flyBtn(t)}${control(t)}<div class="chips">${ids.map(k => `<button type="button" data-p="${k}" aria-pressed="false">${P[k].name}</button>`).join('')}</div></section>
       <div class="nav"><button class="btn main" type="button" id="go">Начать урок ${UI.next}</button></div></div>`);
   const pick = p => { if (!p || !t.about[p]) { look(null, S3.state.openTo); $('#about').textContent = 'Крути модель и нажимай на части.'; } else { look(p); $('#about').innerHTML = `<b>${P[p].name}.</b> ${t.about[p]}`; read(`${P[p].name}. ${t.about[p]}`); $('.side .card').scrollTo({ top: 0 }); tone(520, 0.1, 0.08, 'triangle', 0, 700); } app.querySelectorAll('[data-p]').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === p)); };
   S3.pick = pick; app.querySelectorAll('[data-p]').forEach(b => b.onclick = () => pick(b.dataset.p));
   const cut = $('#cut'); if (cut) { fill(cut); cut.oninput = () => { fill(cut); if (part) look(null, +cut.value); S3.open(+cut.value); openedView(); }; }
-  wireControl(); $('#home').onclick = () => home(t); $('#go').onclick = () => begin(t); look(null, 0); if (first) pick(first);
+  wireControl(); wireFly(t, () => explore(t)); $('#home').onclick = () => home(t); $('#go').onclick = () => begin(t); look(null, 0); if (first) pick(first);
 }
 // у глаза разрез виден сбоку — поворачиваем модель вместе с ползунком
 function openedView() { const v = S3.state.model.opened; if (v && !part) { const h = S3.state.model.def.view || {}, k = Math.min(1, S3.state.openTo * 1.4); S3.state.yawTo = (h.yaw || 0) + (v.yaw - (h.yaw || 0)) * k; S3.state.pitchTo = (v.pitch || 0) * k; if (v.at) S3.state.atTo.set(...v.at.map(x => x * k)); S3.state.zoomTo = 1 + ((v.zoom || 1) - 1) * k; } }
+
+/* ---------- полёт внутри сердца: ребёнок — клетка крови, см. ride.js ---------- */
+let trip = null;
+const land = () => { trip?.stop?.(); trip = null; delete body.dataset.dive; };
+const flyBtn = (t, label = 'Полёт внутри сердца') => S3 && t.ride ? `<button class="btn sun" type="button" id="fly">${UI.fly} ${label}</button>` : '';
+function wireFly(t, back) { if ($('#fly')) $('#fly').onclick = () => ride(t, back); }
+// карта: слева путь к лёгким, справа путь к телу. pct — доля пути для каждой остановки
+const MAP = { d: 'M60 158C16 158 14 118 44 96C14 78 18 26 60 26C102 26 106 78 76 96C106 118 104 158 60 158', at: [[0, 0.03], [14.6, 0.2], [26, 0.27], [42, 0.5], [57.6, 0.7], [69, 0.78], [80, 0.88], [92.3, 0.985]] };
+const mapHtml = `<svg viewBox="0 0 120 184" aria-hidden="true"><path d="${MAP.d}" fill="none" stroke="var(--ink)" stroke-width="15" stroke-linecap="round"/><path d="${MAP.d}" id="way" fill="none" stroke="#FF4B52" stroke-width="9" stroke-linecap="round"/><path d="${MAP.d}" id="way-blue" fill="none" stroke="#5B86FF" stroke-width="9" stroke-linecap="round"/><image href="/bio/poster/lungs.webp" x="35" y="2" width="50" height="50"/><image href="/bio/poster/heart.webp" x="33" y="68" width="54" height="54"/><g transform="translate(60 158)" stroke="var(--ink)" stroke-width="3"><circle r="19" fill="#fff"/><circle cy="-7" r="5" fill="var(--sun)"/><path d="M-9 11c0-7 4-10 9-10s9 3 9 10z" fill="var(--sun)" stroke-linejoin="round"/></g><circle id="dot" r="9.500" stroke="var(--ink)" stroke-width="3.500" fill="#fff"/></svg>`.replaceAll('.500', '.5');
+async function ride(t, back) {
+  const R = t.ride, me = trip = {}, on = () => trip === me && view === 'ride', calm = prefs.calm, note = (e, d) => { if (st.topic) log(e, d); };
+  stopAI(); hush(); note('путешествие', `начало${myPulse ? `, пульс ${myPulse}` : ''}`);
+  show('ride', `<button class="btn small ride-x" type="button" id="home">${UI.close} Выйти</button><div class="ride-map" id="map" role="img" aria-label="Карта пути крови">${mapHtml}</div><div class="tuk" id="tuk" aria-hidden="true">ТУК!</div><section class="card ride-card" id="rc" aria-live="polite" hidden></section>`);
+  $('#home').onclick = () => { note('путешествие', 'вышел раньше'); back(); };
+  const way = $('#way'), len = way.getTotalLength(); $('#way-blue').style.strokeDasharray = `${len / 2} ${len}`;
+  const move = s => { const m = $('#dot'); if (!m) return; let i = 0; while (i < MAP.at.length - 2 && s > MAP.at[i + 1][0]) i++; const [a, b] = [MAP.at[i], MAP.at[i + 1]], p = way.getPointAtLength(len * (a[1] + (b[1] - a[1]) * Math.min(1, Math.max(0, (s - a[0]) / (b[0] - a[0]))))); m.setAttribute('cx', p.x); m.setAttribute('cy', p.y); m.setAttribute('fill', s < 42 ? '#5B86FF' : '#FF4B52'); }; move(0);
+  // камера ныряет в открытую вену сверху сердца, экран заливает её цветом — и мы уже внутри
+  const mod = import('./ride.js'); if (!calm) { S3.focus('vein'); Object.assign(S3.state, { pitchTo: 1.12, yawTo: 0, zoomTo: 5.5 }); S3.state.atTo.set(-0.58, 1.42, 0.04); await wait(650); } if (!on()) return; body.dataset.dive = 1; await wait(calm ? 200 : 520);
+  let g; try { g = (await mod).createRide(S3, { bpm: myPulse || 76, el: $('#touch'), signs: R.signs, on: { beat: lub, move, door: () => tone(150, 0.14, 0.3, 'triangle', 0, 70), got: n => { tone(500 + n * 110, 0.16, 0.12, 'triangle'); const c = $('#o2'); if (c) c.innerHTML = o2(n); }, push: () => { const k = $('#tuk'); if (!k || prefs.calm) return; k.classList.remove('go'); void k.offsetWidth; k.classList.add('go'); } } }); } catch (e) { console.warn('Полёт недоступен:', e); toast('Полёт сейчас не открылся. Попробуй ещё раз.'); return back(); }
+  if (!on()) return g.stop(); Object.assign(me, g); followPulse(v => on() && me.bpm(v)); await wait(60); delete body.dataset.dive;
+  const o2 = n => [0, 1, 2, 3].map(i => `<i class="${i < n ? 'on' : ''}"></i>`).join('');
+  // карточка с одной кнопкой; ответ — что нажали
+  const ask = (c, buttons, extra = '') => new Promise(r => { if (!on()) return; const box = $('#rc'); box.innerHTML = `<h2>${esc(c.h)}</h2><p class="txt-big">${esc(c.t)}</p>${extra}<div class="btns">${buttons.map((b, i) => `<button class="btn ${b.cls ?? 'main'}" type="button" data-b="${i}">${b.html}</button>`).join('')}</div>`; box.hidden = false; box.classList.remove('up'); void box.offsetWidth; box.classList.add('up'); me.pad(box.offsetHeight * (innerWidth < 861 ? 1 : 0.75)); read(`${c.h}. ${c.t}`); box.querySelectorAll('[data-b]').forEach(b => b.onclick = () => r(+b.dataset.b)); box.querySelector('[data-b]').focus({ preventScroll: true }); });
+  const next = c => [{ html: `${esc(c.b)} ${UI.next}` }], fly = async i => { hush(); $('#rc').hidden = true; me.pad(0); await me.go(i); };
+  for (let i = 0; i < R.stops.length; i++) {
+    const c = R.stops[i]; await fly(i); if (!on()) return;
+    if (i === 3) { ask(c, [{ html: esc(c.b), cls: 'sun' }], `<div class="o2" id="o2" aria-hidden="true">${o2(0)}</div>`); $('[data-b]').onclick = () => me.take(); await me.full; if (!on()) return; chime(); note('путешествие', 'кислород собран'); await ask(R.full, next(R.full)); }
+    else if (i === 6) { const k = await ask(c, R.to.map((x, n) => ({ html: esc(x.to), cls: ['lilac', 'sun', 'mint'][n] }))); if (!on()) return; me.aim(R.to[k].sign, R.to[k].color); me.goal = R.to[k]; }
+    else await ask(c, next(c));
+    if (!on()) return;
+  }
+  await fly(7); if (!on()) return; await me.deliver(); if (!on()) return; confetti(); chime(); note('путешествие', `конец: ${me.goal.id === 'brain' ? 'мозг' : me.goal.id === 'hand' ? 'рука' : 'нога'}`);
+  const again = await ask({ h: 'Кислород доставлен!', t: `${me.goal.t} ${R.fact}` }, [{ html: st.topic ? `К уроку ${UI.next}` : `Готово ${UI.next}` }, { html: 'Ещё раз', cls: '' }]); if (!on()) return; again ? ride(t, back) : back();
+}
 
 /* ---------- урок ---------- */
 const steps = (n, cur, good, done) => `<div class="steps"><button class="btn small" type="button" id="home" aria-label="К темам">${UI.close}</button><div class="segs" role="img" aria-label="Шаг ${cur + 1} из ${n}">${Array.from({ length: n }, (_, i) => `<i class="${good?.[i] ? 'good' : (done ? done[i] : i < cur) ? 'on' : i === cur ? 'now' : ''}"></i>`).join('')}</div></div>`;
@@ -172,13 +209,13 @@ function startTopic(t) {
 function lesson() {
   stopAI(); hush(); const t = st.topic, c = t.cards[st.card], last = st.card === t.cards.length - 1, n = `карточка ${st.card + 1}`; let extra = '', again = false; log('карточка', `${st.card + 1}. ${c.h}`);
   show('lesson', `<div class="side">${steps(t.cards.length, st.card)}
-    <article class="card"><h2>${esc(c.h)}</h2><p class="txt-big">${esc(c.t)}</p>${c.ctl ? control(t) : ''}
+    <article class="card"><h2>${esc(c.h)}</h2><p class="txt-big">${esc(c.t)}</p>${c.ctl ? control(t) : ''}${c.fly ? flyBtn(t) : ''}
       <div class="row"><button class="btn small" type="button" id="listen">${UI.say} Прослушать</button><button class="btn small sun" type="button" id="simpler">${UI.easy} Объясни проще</button>${prefs.ai ? `<button class="btn small" type="button" id="askme">Спросить</button>` : ''}</div>
       <form class="ask" id="ask" hidden><input class="field" id="ask-in" maxlength="200" autocomplete="off" placeholder="Что непонятно?" aria-label="Вопрос Клетику"><button class="btn small main">Спросить</button></form>
       <div id="talk"></div></article>
     <div class="nav"><button class="btn" type="button" id="back" ${st.card ? '' : 'disabled'} aria-label="Назад">${UI.back}<span class="word"> Назад</span></button><button class="btn main" type="button" id="next">${last ? 'К заданиям' : 'Дальше'} ${UI.next}</button></div></div>`);
   const talk = () => { if (!$('#gb')) $('#talk').innerHTML = bubble('', 'think'); };
-  look(c.look); wireControl(); if (S3) S3.pick = p => { if (p && t.about?.[p]) { look(p); talk(); say(`${S3.state.model.parts[p].name}. ${t.about[p]}`); } };
+  look(c.look); wireControl(); wireFly(t, lesson); if (S3) S3.pick = p => { if (p && t.about?.[p]) { look(p); talk(); say(`${S3.state.model.parts[p].name}. ${t.about[p]}`); } };
   read(`${c.h}. ${c.t}`); $('#home').onclick = () => home(t.model ? t : undefined);
   $('#listen').onclick = () => { log('озвучка', n); read(`${c.h}. ${c.t} ${extra}`, true); };
   $('#simpler').onclick = async () => {
